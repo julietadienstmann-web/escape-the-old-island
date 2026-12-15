@@ -1,0 +1,118 @@
+import { createEvent } from './event.mjs';
+
+const eventID = /^[a-f0-9]{32}$/;
+const SOURCE = '0.peerjs.com';
+const MAX_LINKS = 48;
+let peer, link, connecting, host, currentEvent, watcher, ticker;
+const pending = new Map();
+const guests = new Map();
+let requestId=0;
+
+function openPeer(id) {
+  if(!globalThis.Peer) return Promise.reject(Error('O módulo multiplayer não carregou. Atualize a página.'));
+  return new Promise((resolve,reject)=>{
+    const conn=new Peer(id,{host:SOURCE,port:443,secure:true,debug:0});
+    const timeout=setTimeout(()=>{conn.destroy();reject(Error('A conexão não abriu. Verifique sua rede e tente novamente.'));},10000);
+    const failed=()=>{clearTimeout(timeout);conn.destroy();reject(Error('Não foi possível conectar ao serviço de salas.'));};
+    conn.on('error',failed);
+    conn.once('open',()=>{
+      clearTimeout(timeout);conn.off('error',failed);
+      conn.on('disconnected',()=>{if(!conn.destroyed)conn.reconnect();});
+      conn.on('error',()=>{});
+      resolve(conn);
+    });
+  });
+}
+
+function hostGuest(connection){
+  if(guests.size>=MAX_LINKS){connection.on('open',()=>connection.close());return;}
+  const id=connection.peer;
+  const previous=guests.get(id);
+  guests.set(id,connection);
+  previous?.close();
+  connection.on('data',data=>{
+    if(!data||typeof data!=='object'||!Number.isSafeInteger(data.id)||typeof data.cmd!=='string')return;
+    try{
+      if(JSON.stringify(data).length>2048||!host.rate(id))throw Error('Aguarde um instante e tente novamente.');
+      connection.send({id:data.id,result:host.run(id,data.cmd,data.body)});
+    }catch(error){
+      if(connection.open)connection.send({id:data.id,error:error.message||'Pedido inválido.'});
+    }
+  });
+  connection.on('error',()=>connection.close());
+  connection.on('close',()=>{
+    if(guests.get(id)!==connection)return;
+    guests.delete(id);host.disconnect(id);
+  });
+}
+
+async function create(body){
+  if(host)return host.run(null,'/ranking',{},true);
+  if(peer)throw Error('Abra a página inicial em outra aba para organizar um novo evento.');
+  if(!Number.isInteger(body.count)||body.count<1||body.count>12)throw Error('Escolha de 1 a 12 equipes.');
+  currentEvent=crypto.randomUUID().replaceAll('-','');
+  peer=await openPeer('old-island-'+currentEvent);
+  host=createEvent(currentEvent,body.count,(id,state)=>{
+    const client=guests.get(id);
+    if(client?.open)client.send({state});
+  });
+  ticker=setInterval(()=>host.tick(),750);
+  peer.on('connection',hostGuest);
+  window.addEventListener('pagehide',()=>{clearInterval(ticker);peer.destroy();},{once:true});
+  return host.run(null,'/ranking',{},true);
+}
+
+function requestLink(code){
+  if(!eventID.test(code??''))return Promise.reject(Error('Abra o convite da equipe ou o link do ranking.'));
+  if(link?.open&&currentEvent===code)return Promise.resolve(link);
+  if(connecting&&currentEvent===code)return connecting;
+  if(peer&&currentEvent!==code)return Promise.reject(Error('Abra o convite em uma nova aba.'));
+  currentEvent=code;
+  connecting=(async()=>{
+    peer??=await openPeer('old-island-player-'+crypto.randomUUID());
+    return await new Promise((resolve,reject)=>{
+      const channel=peer.connect('old-island-'+code,{reliable:true});
+      const timeout=setTimeout(()=>{channel.close();reject(Error('A sala está indisponível. Confira se a organização está com o painel aberto.'));},10000);
+      channel.on('error',()=>{clearTimeout(timeout);reject(Error('A organização precisa estar com o painel aberto.'));});
+      channel.on('close',()=>{
+        clearTimeout(timeout);
+        reject(Error('A conexão com a sala foi encerrada.'));
+        if(link!==channel)return;
+        link=null;
+        for(const callback of pending.values())callback({error:'Conexão interrompida. Reabra o convite para voltar.'});
+        pending.clear();
+        watcher?.status('Conexão interrompida');
+      });
+      channel.on('data',message=>{
+        if(message?.state)watcher?.update(message.state);
+        else if(message&&pending.has(message.id)){
+          const callback=pending.get(message.id);pending.delete(message.id);callback(message);
+        }
+      });
+      channel.once('open',()=>{clearTimeout(timeout);link=channel;watcher?.status('Conectado');resolve(channel);});
+    });
+  })().finally(()=>{connecting=null;});
+  return connecting;
+}
+
+export async function rpc(cmd,body={},event){
+  if(cmd==='/event')return create(body);
+  if(host) {
+    if(cmd==='/room')throw Error('Organize pela aba do painel. Para jogar também, abra o convite em uma nova aba.');
+    return host.run(null,cmd,body,true);
+  }
+  const channel=await requestLink(event??currentEvent);
+  return await new Promise((resolve,reject)=>{
+    const id=++requestId;
+    const timeout=setTimeout(()=>{pending.delete(id);reject(Error('A organização não respondeu. Tente novamente.'));},7000);
+    pending.set(id,reply=>{clearTimeout(timeout);if(reply.error)reject(Error(reply.error));else resolve(reply.result);});
+    try{channel.send({id,cmd,body});}
+    catch(error){clearTimeout(timeout);pending.delete(id);reject(error);}
+  });
+}
+
+export function subscribe(update,status){
+  watcher={update,status};
+  if(link?.open)status('Conectado');
+  return {close(){watcher=null;}};
+}

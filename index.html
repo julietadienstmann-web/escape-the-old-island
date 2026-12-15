@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escape The Old Island — Rumo ao Poppers 2.0</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="./style.css">
+<header class="top"><span class="brand"><i></i> POPPERS 2.0</span><span id="connection" role="status"></span></header>
+<main>
+<section id="lobby" class="lobby">
+  <div class="cover"><canvas id="cover" width="340" height="400" role="img" aria-label="Ilha tropical, farol e balsa em pixel art"></canvas></div>
+  <div class="welcome">
+    <div class="kicker">Escape room cooperativo</div>
+    <h1>Escape The<br>Old Island</h1>
+    <h2>Rumo ao Poppers 2.0</h2>
+    <p>A última balsa precisa do sinal do farol e de uma carga aprovada. Reúnam sua equipe e preparem a travessia em até 20 minutos.</p>
+    <div id="guest-join" hidden>
+      <p id="invited-room" class="kicker"></p>
+      <button id="join" class="primary">Entrar na equipe</button>
+    </div>
+    <div id="organizer-tools" class="join">
+      <label for="team-count">Quantidade de salas (até 5 pessoas por sala)</label>
+      <div class="row"><input id="team-count" type="number" min="1" max="12" value="6"><button id="create-event" class="primary">Criar evento</button></div>
+      <p class="status">Abra os convites em abas separadas. Mantenha o painel aberto durante a rodada.</p>
+    </div>
+    <p id="lobby-error" class="status" role="status"></p>
+  </div>
+</section>
+<section id="event" class="event" hidden>
+  <div class="summary"><div><span class="kicker">Escape The Old Island</span><h2 id="event-title">Painel do evento</h2></div><button id="event-back">Voltar</button></div>
+  <p id="event-status" class="status" role="status"></p>
+  <div class="row event-actions">
+    <button id="event-start" class="primary" hidden>Iniciar todas as salas</button>
+    <button id="ranking-copy">Copiar link do ranking</button>
+    <button id="scores-copy" hidden>Copiar resultados</button>
+  </div>
+  <section id="team-invites" class="panel" hidden><h3>Convites por sala</h3><div id="event-rooms" class="event-rooms"></div></section>
+  <section class="panel">
+    <h3>Ranking por equipe</h3>
+    <p class="status">10 pts por pista do enigma · 100 por desafio · 50 pelo embarque · empate decidido pelo tempo até a última pontuação</p>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Posição</th><th scope="col">Equipe</th><th scope="col">Pontos</th><th scope="col">Tempo</th><th scope="col">Situação</th></tr></thead><tbody id="event-ranking"></tbody></table></div>
+    <p id="no-ranking" class="status">O ranking aparece quando uma equipe entra.</p>
+  </section>
+  <p id="event-feedback" class="status" role="status"></p>
+</section>
+<section id="game" hidden>
+  <div class="summary"><div><span class="kicker">Escape The Old Island</span><h2 id="objective">Cais antigo</h2></div><div class="clock-box"><span class="kicker">Partida</span><strong id="clock">20:00</strong></div></div>
+  <div class="game-grid">
+    <div>
+      <div class="screen"><canvas id="map" width="864" height="600" tabindex="0" aria-label="Mapa navegável. Use setas ou WASD para caminhar."></canvas><button id="near" class="callout" hidden></button></div>
+      <p id="game-status" class="status" role="status"></p>
+      <div class="controls"><div class="row"><button data-move="0,-1" aria-label="Cima">↑</button><button data-move="-1,0" aria-label="Esquerda">←</button><button data-move="0,1" aria-label="Baixo">↓</button><button data-move="1,0" aria-label="Direita">→</button><button id="interact">Interagir</button></div><small>Setas / WASD · tecla X · clique em um ponto do mapa</small></div>
+    </div>
+    <aside class="sidebar">
+      <section class="panel"><div class="kicker">Sala online</div><div class="room-row"><strong id="room-code"></strong><button id="invite">Copiar convite</button></div><small id="copy-status" role="status"></small><ul id="crew"></ul><button id="start" class="primary" hidden>Começar partida</button></section>
+      <section class="panel"><h3>Diário de bordo</h3><p id="empty">As pistas lidas pela equipe serão registradas aqui.</p><div id="notebook"></div></section>
+      <p id="room-points" class="kicker"></p>
+      <button id="open-ranking" hidden>Ver ranking do evento</button>
+      <button id="report" hidden>Ver relatório da travessia</button>
+      <button id="leave" class="quiet">Voltar ao início</button>
+    </aside>
+  </div>
+</section>
+</main>
+<dialog id="panel" aria-labelledby="dialog-title"><section id="panel-content"></section></dialog>
+<script src="./vendor/peerjs.min.js"></script>
+<script type="module" src="./client.mjs"></script>
+</html>

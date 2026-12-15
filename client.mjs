@@ -1,0 +1,326 @@
+import { TILE, distance, objects, walkable } from './world.mjs';
+import { drawCover, drawMap } from './art.mjs';
+import { rpc, subscribe } from './network.mjs';
+
+const $=id=>document.getElementById(id);
+const canvas=$('map'),g=canvas.getContext('2d');
+const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
+const hops=[[0,-1],[-1,0],[0,1],[1,0]];
+let state, stream, near, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
+let eventView, eventCode, eventHash='', eventTimer, eventSequence=0;
+drawCover($('cover'));
+const query=new URL(location.href).searchParams;
+const invitedRoom=query.get('ilha');
+const invitedEvent=query.get('evento');
+$('guest-join').hidden=!invitedRoom;
+$('organizer-tools').hidden=Boolean(invitedRoom);
+if(invitedRoom)$('invited-room').textContent='Convite da sala '+invitedRoom.slice(0,12);
+function message(text){$('game-status').textContent=text;}
+function node(tag,text,klass){
+  const el=document.createElement(tag);
+  if(text!==undefined)el.textContent=text;
+  if(klass)el.className=klass;
+  return el;
+}
+function button(title,action,klass){
+  const el=node('button',title,klass);
+  el.onclick=action;
+  return el;
+}
+const api=(path,data)=>rpc(path,data,invitedEvent);
+const action=(name,data={})=>api('/action',{action:name,room:state.code,...data});
+function receive(next){
+  const last=state?.phase;
+  state=next;skew=Date.now()-next.serverTime;
+  const hash=JSON.stringify([next.phase,next.you,next.host,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.online])]);
+  if(hash!==rendered){
+    rendered=hash;
+    $('room-code').textContent=next.code;
+    $('room-points').textContent=(next.team?'Equipe '+next.team+' · ':'')+next.points+' pts';
+    $('open-ranking').hidden=!next.eventCode;
+    $('objective').textContent=next.phase==='waiting'?'Aguardando a equipe':
+      next.phase==='won'?'Chegada ao Poppers 2.0':next.phase==='expired'?'Fim do turno':
+      next.solved.length===0?'Reativem o farol':next.solved.length===1?'Preparem a carga':'Reúnam-se no cais';
+    message(next.notice);
+    $('start').hidden=!(next.host&&next.phase==='waiting');
+    const finished=next.phase==='won'||next.phase==='expired';
+    $('report').hidden=!finished;
+    $('crew').replaceChildren(...next.players.map(p=>node('li',(p.online?'● ':'○ ')+p.name+(p.id===next.you?' (você)':''))));
+    const notebook=$('notebook');
+    const open=new Set([...notebook.querySelectorAll('details[open]')].map(el=>el.dataset.clue));
+    notebook.replaceChildren(...next.notebook.map(clue=>{
+      const details=node('details');
+      details.dataset.clue=clue.id;
+      details.open=open.has(clue.id);
+      details.append(node('summary',clue.title),node('p',clue.text));
+      return details;
+    }));
+    $('empty').hidden=next.notebook.length>0;
+    if(modalPuzzle&&next.solved.includes(modalPuzzle)){modalPuzzle=null;if(dialog.open)dialog.close();}
+    if(finished&&next.phase!==last)showReport();
+  }
+}
+function listen(){
+  stream?.close();
+  stream=subscribe(receive,status=>{$('connection').textContent=status;});
+}
+async function join(){
+  $('lobby-error').textContent='';
+  $('join').disabled=true;
+  try{
+    rendered='';
+    const joined=await api('/room',{room:invitedRoom});
+    stopEvent();$('lobby').hidden=true;$('game').hidden=false;
+    receive(joined);listen();canvas.focus({preventScroll:true});
+  }catch(error){$('lobby-error').textContent=error.message;}
+  finally{$('join').disabled=false;}
+}
+$('join').onclick=join;
+$('start').onclick=()=>action('start').catch(error=>message(error.message));
+$('leave').onclick=()=>{
+  stream?.close();state=null;goal=null;keyHeld=null;near=null;
+  $('game').hidden=true;$('lobby').hidden=false;$('connection').textContent='';
+};
+$('invite').onclick=async()=>{
+  const invite=invitation(state.eventCode,state.code);
+  try{await navigator.clipboard.writeText(invite.href);$('copy-status').textContent='Link copiado.';}
+  catch{$('copy-status').textContent=invite.href;}
+};
+function link(key,value){
+  const url=new URL(location.href);
+  url.search='';
+  url.hash='';
+  url.searchParams.set(key,value);
+  return url;
+}
+function invitation(event,room){
+  const url=link('evento',event);
+  url.searchParams.set('ilha',room);
+  return url;
+}
+async function copyText(value,success){
+  try{await navigator.clipboard.writeText(value);$('event-feedback').textContent=success;}
+  catch{$('event-feedback').textContent=value;}
+}
+function stopEvent(){
+  ++eventSequence;
+  clearInterval(eventTimer);
+  eventCode=null;eventHash='';
+  $('event').hidden=true;
+}
+function board(view){
+  eventView=view;
+  const hash=JSON.stringify(view);
+  if(eventHash===hash)return;
+  eventHash=hash;
+  $('event-title').textContent=view.complete?'Ranking final':'Painel do evento';
+  $('event-status').textContent=view.complete?'Todas as salas terminaram.':
+    view.started?'Rodada em andamento. Os pontos são atualizados durante o jogo.':'Distribua os convites e inicie a rodada quando as equipes estiverem prontas.';
+  $('event-start').hidden=!view.organizer||view.started;
+  $('team-invites').hidden=!view.organizer||view.complete;
+  $('scores-copy').hidden=!view.ranking.length;
+  $('event-rooms').replaceChildren(...view.rooms.map(room=>{
+    const invite=invitation(view.code,room.code);
+    const card=node('div',undefined,'invite-card');
+    const anchor=node('a','Equipe '+room.team+' · '+room.size+'/5');
+    anchor.href=invite.href;anchor.target='_blank';anchor.rel='noopener noreferrer';
+    card.append(anchor,button('Copiar convite',()=>copyText(invite.href,'Convite da Equipe '+room.team+' copiado.')));
+    return card;
+  }));
+  $('no-ranking').hidden=view.ranking.length>0;
+  $('event-ranking').replaceChildren(...view.ranking.map(row=>{
+    const tr=node('tr');
+    const elapsed=row.elapsed===null?'—':Math.floor(row.elapsed/60000)+':'+String(Math.floor(row.elapsed/1000)%60).padStart(2,'0');
+    const statuses={waiting:'Aguardando',active:'Jogando',expired:'Tempo esgotado',won:'Embarcou'};
+    for(const data of [row.rank+'º','Equipe '+row.team,row.points,elapsed,statuses[row.phase]])tr.append(node('td',String(data)));
+    return tr;
+  }));
+}
+async function refreshEvent(sequence){
+  const id=eventCode;
+  if(!id)return;
+  try{
+    const data=await rpc('/ranking',{},id);
+    if(sequence!==eventSequence)return;
+    board(data);
+    if(data.complete) clearInterval(eventTimer);
+  }catch(error){
+    if(sequence===eventSequence)$('event-status').textContent=error.message;
+  }
+}
+function openEvent(code,seed){
+  stopEvent();
+  const sequence=eventSequence;
+  eventCode=code;
+  $('lobby').hidden=true;$('game').hidden=true;$('event').hidden=false;
+  $('event-title').textContent='Painel do evento';
+  $('event-status').textContent='Carregando ranking…';
+  $('event-feedback').textContent='';
+  $('event-start').hidden=true;$('team-invites').hidden=true;$('scores-copy').hidden=true;
+  $('event-ranking').replaceChildren();$('no-ranking').hidden=true;
+  if(seed)board(seed);
+  else refreshEvent(sequence);
+  eventTimer=setInterval(()=>refreshEvent(sequence),2500);
+}
+$('create-event').onclick=async()=>{
+  const control=$('create-event');control.disabled=true;
+  try{
+    const event=await api('/event',{count:Number($('team-count').value)});
+    openEvent(event.code,event);
+  }catch(error){$('lobby-error').textContent=error.message;}
+  finally{control.disabled=false;}
+};
+$('event-start').onclick=async()=>{
+  const control=$('event-start');control.disabled=true;
+  try{board(await api('/event/start',{event:eventCode}));}
+  catch(error){$('event-feedback').textContent=error.message;}
+  finally{control.disabled=false;}
+};
+$('ranking-copy').onclick=()=>copyText(link('evento',eventCode).href,'Link do ranking copiado.');
+$('scores-copy').onclick=()=>copyText(eventView.ranking.map(row=>
+  row.rank+'º · Equipe '+row.team+' · '+row.points+' pts').join('\n'),'Resultados copiados.');
+$('event-back').onclick=()=>{
+  stopEvent();
+  if(state)$('game').hidden=false;
+  else $('lobby').hidden=false;
+};
+$('open-ranking').onclick=()=>openEvent(state.eventCode);
+if(invitedEvent&&!invitedRoom)openEvent(invitedEvent);
+function show(label,title,copy,body){
+  const section=$('panel-content');
+  section.replaceChildren(node('div',label,'kicker'),node('h2',title),node('p',copy));
+  section.children[1].id='dialog-title';
+  if(body)section.append(body);
+  section.append(button('Voltar ao mapa',()=>dialog.close(),'quiet'));
+  if(!dialog.open)dialog.showModal();
+  keyHeld=null;goal=null;
+}
+dialog.addEventListener('close',()=>{modalPuzzle=null;keyHeld=null;if(state)canvas.focus({preventScroll:true});});
+function showReport(){
+  const won=state.phase==='won';
+  const body=node('div');
+  if(!won)for(const [i,answer] of state.solutions.entries()) body.append(node('p',(i+1)+'. '+answer));
+  body.append(node('p',state.points+' pontos para a equipe.'));
+  body.append(node('p','O que do nosso jeito de trabalhar merece atravessar com a gente?'));
+  if(state.eventCode)body.append(button('Ver ranking do evento',()=>{
+    dialog.close();openEvent(state.eventCode);
+  }));
+  show('Diário da travessia',won?'Bem-vindos ao Poppers 2.0':'A maré virou',
+    won?'O sinal chegou à balsa, a carga passou na inspeção e a equipe atravessou junta.':state.notice,body);
+}
+$('report').onclick=showReport;
+
+async function inspect(target=near){
+  if(!target||!state||dialog.open||state.phase!=='active')return;
+  try{
+    const view=await action('inspect',{object:target.id});
+    if(view.view==='puzzle'){showPuzzle(view);return;}
+    const body=node('div');
+    if(view.view==='dock')body.append(button('Embarcar com a equipe',async()=>{
+      try{await action('board',{object:target.id});}
+      catch(error){message(error.message);dialog.close();}
+    },'primary'));
+    show(view.view==='dock'?'Travessia':'Diário de bordo',view.title,view.text,body);
+  }catch(error){message(error.message);}
+}
+function showPuzzle(view){
+  const choices=[], body=node('div'), row=node('div',undefined,'choices row');
+  const selection=node('p',undefined,'selection');
+  const note=node('p',view.missing.length?'Ainda faltam pistas: '+view.missing.join(', ')+'.':'Leiam as anotações da equipe no diário.');
+  const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
+  const controls=node('div',undefined,'row');
+  const undo=button('Limpar seleção',()=>{choices.length=0;update();});
+  const submit=button('Enviar à Central',async()=>{
+    submit.disabled=true;
+    try{
+      const result=await action('solve',{object:view.id,choices});
+      feedback.textContent=result.message;
+      if(result.solved&&dialog.open)dialog.close();
+    }catch(error){feedback.textContent=error.message;}
+    finally{update();}
+  },'primary');
+  const hint=button('Pedir dica',async()=>{
+    hint.disabled=true;
+    try{feedback.textContent=(await action('hint',{object:view.id})).message;}
+    catch(error){feedback.textContent=error.message;}
+    finally{hint.disabled=false;}
+  });
+  function update(){
+    selection.textContent=choices.map(id=>view.options.find(([key])=>key===id)[1].split(' · ')[0]).join(view.ordered?' → ':' + ');
+    for(const choice of row.children)choice.setAttribute('aria-pressed',String(choices.includes(choice.dataset.choice)));
+    submit.disabled=choices.length!==view.count;
+  }
+  for(const [id,label,sign] of view.options){
+    const choice=button(sign+' '+label,()=>{
+      const index=choices.indexOf(id);
+      if(index>=0)choices.splice(index,1);
+      else if(choices.length<view.count)choices.push(id);
+      update();
+    });
+    choice.dataset.choice=id;row.append(choice);
+  }
+  update();controls.append(submit,undo,hint);body.append(note,row,selection,controls,feedback);
+  modalPuzzle=view.id;show('Desafio da ilha',view.title,view.text,body);
+}
+
+async function move(dx,dy){
+  if(!state||state.phase!=='active'||dialog.open||movement)return;
+  movement=true;nextMove=performance.now()+135;
+  try{await action('move',{dx,dy});}
+  catch(error){message(error.message);goal=null;}
+  finally{movement=false;}
+}
+function route(start,target){
+  const queue=[{x:start.x,y:start.y,first:null}],visited=new Set([start.x+','+start.y]);
+  for(let i=0;i<queue.length;i++){
+    const at=queue[i];
+    if(distance(at,target)<=target.radius)return at.first;
+    for(const [dx,dy] of hops){
+      const x=at.x+dx,y=at.y+dy,key=x+','+y;
+      if(!walkable(x,y)||visited.has(key))continue;
+      visited.add(key);queue.push({x,y,first:at.first??[dx,dy]});
+    }
+  }
+  return null;
+}
+canvas.onclick=event=>{
+  if(state?.phase!=='active')return;
+  const box=canvas.getBoundingClientRect();
+  const x=Math.floor((event.clientX-box.left)*canvas.width/box.width/TILE);
+  const y=Math.floor((event.clientY-box.top)*canvas.height/box.height/TILE);
+  const object=objects.find(o=>o.x===x&&o.y===y);
+  if(object||walkable(x,y))goal={x,y,radius:object?2:0,object};
+};
+document.addEventListener('keydown',event=>{
+  if(!state||dialog.open||event.target.matches('input,textarea,button,summary')||event.ctrlKey||event.metaKey||event.altKey)return;
+  const key=event.key.length===1?event.key.toLowerCase():event.key;
+  if(keys[key]){event.preventDefault();keyHeld=key;goal=null;}
+  if(key==='x'&&!event.repeat){event.preventDefault();inspect();}
+});
+document.addEventListener('keyup',event=>{if(keyHeld===event.key||keyHeld===event.key.toLowerCase())keyHeld=null;});
+window.addEventListener('blur',()=>{keyHeld=null;});
+document.querySelectorAll('[data-move]').forEach(el=>{el.onclick=()=>{goal=null;move(...el.dataset.move.split(',').map(Number));};});
+$('near').onclick=$('interact').onclick=()=>inspect();
+
+function frame(t){
+  requestAnimationFrame(frame);
+  if(!state||t-lastDraw<36)return;
+  lastDraw=t;
+  const p=state.players.find(person=>person.id===state.you);
+  if(!p)return;
+  near=state.phase==='active'?objects.filter(o=>distance(p,o)<=2).sort((a,b)=>distance(p,a)-distance(p,b))[0]:null;
+  $('near').hidden=!near;$('interact').disabled=!near;
+  if(near)$('near').textContent='X · '+near.title;
+  if(!dialog.open&&t>=nextMove&&!movement){
+    if(keyHeld)move(...keys[keyHeld]);
+    else if(goal&&distance(p,goal)<=goal.radius){const target=goal.object;goal=null;if(target)inspect(target);}
+    else if(goal){const step=route(p,goal);if(step)move(...step);else goal=null;}
+  }
+  if(state.phase==='active'||state.phase==='waiting'){
+    const left=state.deadline?Math.max(0,Math.ceil((state.deadline-Date.now()+skew)/1000)):1200;
+    $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  }else if(state.phase==='expired')$('clock').textContent='0:00';
+  drawMap(g,state.players,state.you,near,reduced?0:t,state.solved);
+}
+requestAnimationFrame(frame);

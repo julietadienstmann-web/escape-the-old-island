@@ -1,0 +1,49 @@
+export const WIDTH = 36, HEIGHT = 25, TILE = 24;
+export const SPAWN = { x: 16, y: 19 };
+export const DOCK = { x: 28, y: 18 };
+export const MAX_PLAYERS = 5;
+
+export const objects = [
+  { id:'notice', x:16, y:17, title:'Aviso de embarque', type:'board' },
+  { id:'log', x:7, y:10, title:'Diário do faroleiro', type:'book' },
+  { id:'lookout', x:21, y:5, title:'Placa do mirante', type:'board' },
+  { id:'radio', x:24, y:11, title:'Casa de rádio', type:'radio' },
+  { id:'beacon', x:11, y:6, title:'Painel do farol', type:'beacon', challenge:0 },
+  { id:'manifest', x:17, y:11, title:'Manifesto da balsa', type:'book' },
+  { id:'inspection', x:9, y:17, title:'Posto de inspeção', type:'board' },
+  { id:'cargo', x:24, y:16, title:'Carregamento', type:'crate', challenge:1 },
+  { id:'dock', ...DOCK, title:'Embarcar para o Poppers 2.0', type:'boat' }
+];
+
+export const paths = [
+  [16,19,16,11],[7,11,26,11],[11,6,11,11],[11,6,21,6],
+  [9,16,16,16],[16,16,29,16],[28,16,28,19]
+];
+
+export const trees = [
+  [8,8],[8,9],[6,12],[6,13],[8,14],[11,13],[12,14],[14,13],[14,15],
+  [6,16],[7,18],[9,19],[10,19],[12,18],[13,20],[18,20],[19,19],[20,19],
+  [18,15],[19,14],[20,14],[22,14],[25,14],[26,13],[27,12],[28,10],
+  [25,9],[24,8],[26,8],[22,8],[20,9],[18,8],[17,7],[15,8],[14,7],
+  [14,5],[16,3],[19,3],[20,4],[22,4],[23,5],[24,6],[10,4],[9,5],
+  [27,14],[25,17],[26,18],[23,19],[21,20],[8,15],[12,9],[19,10]
+];
+const trunks = new Set(trees.map(([x,y])=>x+','+y));
+
+export function ground(x,y) {
+  if (x>=27&&x<=33&&y>=17&&y<=19) return 'dock';
+  const shape = ((x-16.5)/13.8)**2+((y-11.8)/9.9)**2 + Math.sin(x*1.42+y)*.04;
+  if(shape>1.32) return 'sea';
+  if(shape>1.02) return 'shallows';
+  if(shape>.77) return 'sand';
+  if(paths.some(([x0,y0,x1,y1])=>x>=Math.min(x0,x1)&&x<=Math.max(x0,x1)&&y>=Math.min(y0,y1)&&y<=Math.max(y0,y1))) return 'path';
+  return 'grass';
+}
+export function distance(a,b){ return Math.abs(a.x-b.x)+Math.abs(a.y-b.y); }
+export function walkable(x,y){
+  if(x<0||y<0||x>=WIDTH||y>=HEIGHT) return false;
+  return !['sea','shallows'].includes(ground(x,y)) &&
+    !trunks.has(x+','+y) && !objects.some(o=>o.x===x&&o.y===y) &&
+    !(x>=10&&x<=12&&y>=3&&y<=5) &&
+    !(x>=23&&x<=25&&y>=9&&y<=10);
+}

@@ -1,0 +1,18 @@
+# Escape The Old Island — Rumo ao Poppers 2.0
+
+Escape room cooperativo de navegador. O painel cria de uma a doze ilhas independentes com até cinco jogadores por ilha. Para 30 pessoas, use seis ilhas. Todos veem o mesmo mapa da sua equipe, com um avatar por navegador.
+
+1. Na tela inicial, escolha seis salas e clique em **Criar evento**.
+2. Mantenha a aba do painel aberta. Copie um convite por equipe e compartilhe cada código com seu grupo.
+3. Quando os grupos entrarem, clique em **Iniciar todas as salas**. A rodada dura até 20 minutos.
+4. Use **Copiar link do ranking** para acompanhar os pontos ou **Copiar resultados** para guardar o placar.
+
+A pontuação dá 10 por pista inédita de um enigma, 100 pelo farol, 100 pela carga e 50 pelo embarque. A pontuação máxima é de 300. Pontos parciais permanecem no ranking quando o tempo acaba. A primeira equipe a atingir a última pontuação ganha o desempate entre equipes com o mesmo total. Para testar localmente, sirva esta pasta por HTTP, por exemplo com `python3 -m http.server 8080`, e abra duas abas ou navegadores distintos.
+
+## Dados e conexão
+
+A versão pública usa avatares com rótulos automáticos e ranking por equipe, sem formulário de cadastro. Convites usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
+
+A página estática usa GitHub Pages. O PeerJS sinaliza as conexões WebRTC. A sinalização e a conexão processam identificadores de sessão e informações de rede. Participantes convidados devem tratar o link da sala como um convite compartilhável. O placar confia no navegador da organização. Não inclua nomes, e-mails ou outros dados pessoais ao compartilhar o jogo.
+
+Arte e roteiro originais. PeerJS 1.5.5 distribuído sob a licença incluída em `vendor/PEERJS-LICENSE.txt`.
