@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
-import { TILE, distance, objects, walkable } from './world.mjs';
+import { TILE, distance, objects, walkable } from './world.mjs?v=14';
 import { drawMap } from './art.mjs?v=7';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=11';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=14';
 import { prepareIntro, playIntro, stopIntro } from './intro-audio.mjs?v=13';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -135,38 +135,28 @@ function receive(next){
   const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
-    $('room-code').textContent=next.solo?'Solo':formatInvite(next.eventCode,next.code);
-    $('room-kind').textContent=next.solo?'Partida individual':next.admin?'Modo Admin · observação':'Sala online';
+    $('room-name').textContent=next.solo?'Partida individual':next.teamName;
     $('leave').textContent=next.admin?'Voltar ao painel':'Sair da sala';
-    $('invite').hidden=Boolean(next.solo||next.admin);
     $('edit-team').hidden=Boolean(next.solo||next.admin)||!['waiting','active'].includes(next.phase);
     $('briefing-help').hidden=next.phase!=='active';
-    $('room-points').textContent=(next.team?next.teamName+' · ':'')+next.points+' pts';
+    $('room-points').textContent=(next.admin?'Admin · ':'')+next.points+' pontos';
     $('open-ranking').hidden=!next.eventCode||next.admin;
     $('objective').textContent=next.phase==='waiting'?'Aguardando a equipe':
       next.phase==='won'?'Chegada ao Poppers 2.0':next.phase==='expired'||next.phase==='left'?'Fim do turno':
       next.solved.length===0?'Reativem o farol':next.solved.length===1?'Preparem a carga':'Reúnam-se no cais';
-    message(transferred?'A organização moveu você para '+next.teamName+'.':next.notice);
+    for(const control of $('landmarks').children)control.disabled=next.phase!=='active'&&!next.admin;
+    if(!goal)message(transferred?'A organização moveu você para '+next.teamName+'.':next.notice);
     $('start').hidden=!(next.host&&next.phase==='waiting');
     const finished=['won','expired','left'].includes(next.phase);
     $('report').hidden=!finished||next.admin;
     $('crew').replaceChildren(...next.players.map(p=>{
       const item=node('li',undefined,p.online?'crew-item':'crew-item offline');
       item.append(avatarIcon(p.avatar),node('span',p.name+(p.id===next.you?' (você)':'')));
-      if(p.admin)item.append(node('span','Admin','admin-chip'));
       return item;
     }));
-    const notebook=$('notebook');
-    const open=new Set([...notebook.querySelectorAll('details[open]')].map(el=>el.dataset.clue));
-    notebook.replaceChildren(...next.notebook.map(clue=>{
-      const details=node('details');
-      details.dataset.clue=clue.id;
-      details.open=open.has(clue.id);
-      details.append(node('summary',clue.title),node('p',clue.text));
-      return details;
-    }));
-    $('empty').hidden=next.notebook.length>0;
-    $('empty').textContent=next.solo?'As pistas que você ler serão registradas aqui.':'As pistas lidas pela equipe serão registradas aqui.';
+    const count=next.notebook.length;
+    $('notebook-count').textContent=count===0?'Nenhuma pista coletada':count===1?'1 pista coletada':count+' pistas coletadas';
+    $('open-notebook').disabled=count===0;
     if(!next.admin&&next.phase==='active'&&(last!=='active'||next.solved.length!==lastStage)){
       pendingBrief=next.solved.length;
       if(modalPuzzle&&next.solved.includes(modalPuzzle)&&dialog.open)dialog.close();
@@ -222,7 +212,7 @@ $('leave').onclick=async()=>{
 };
 $('edit-team').onclick=()=>{
   const content=node('div');
-  const label=node('label','Nome da equipe');label.htmlFor='team-name-field';
+  const label=node('label','Nome da sala');label.htmlFor='team-name-field';
   const input=node('input');input.id='team-name-field';input.maxLength=TEAM_LENGTH;
   input.autocomplete='off';input.value=state.teamName;
   const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
@@ -234,13 +224,17 @@ $('edit-team').onclick=()=>{
   },'primary');
   input.addEventListener('keydown',e=>{if(e.key==='Enter')save.click();});
   content.append(label,input,feedback,save);
-  show('Sala online','Editar nome da equipe','Use até 24 caracteres. Escolha um nome de jogo, sem dados pessoais.',content);
+  show('Equipe','Editar nome da sala','Use até 24 caracteres. Escolha um nome de jogo, sem dados pessoais.',content);
   input.focus();
 };
-$('invite').onclick=async()=>{
-  const invite=formatInvite(state.eventCode,state.code);
-  try{await navigator.clipboard.writeText(invite);$('copy-status').textContent='Código copiado.';}
-  catch{$('copy-status').textContent=invite;}
+function clueList(clues){
+  const list=node('ul',undefined,'clue-list');
+  for(const clue of clues)list.append(node('li',clue.text));
+  return list;
+}
+$('open-notebook').onclick=()=>{
+  if(!state?.notebook.length)return;
+  show('Pistas coletadas','Diário de bordo','Consulte aqui as pistas que já foram lidas.',clueList(state.notebook));
 };
 function link(key,value){
   const url=new URL(location.href);
@@ -395,7 +389,7 @@ $('add-room').onclick=async()=>{
   try{
     const result=await api('/event/room',{event:eventCode});
     board(result);
-    $('event-feedback').textContent='Equipe '+result.rooms.length+' criada. O código está na lista.';
+    $('event-feedback').textContent='Sala criada. O código está na lista.';
   }catch(error){$('event-feedback').textContent=error.message;}
   finally{control.disabled=false;}
 };
@@ -427,12 +421,12 @@ function listSteps(items){
 }
 function showControls(initial=false){
   const body=listSteps([
-    'Ande com as setas ou WASD. Você também pode clicar no mapa ou escolher um destino em Pontos do mapa.',
-    'Ao chegar perto de uma placa, um livro ou uma máquina, aperte X ou clique em Interagir.',
+    'Clique em um dos Pontos do mapa para o avatar caminhar até lá e abrir a pista ou o desafio ao chegar.',
+    'Para andar por conta própria, use as setas, WASD ou clique no mapa. Perto de um objeto, aperte X ou clique no aviso que aparece sobre o mapa.',
     'Comece pelo Aviso de embarque, perto de onde você aparece. Depois procure as três pistas do farol.',
     'As pistas ficam no Diário de bordo. Em equipe, basta uma pessoa ler para todos poderem consultar.'
   ]);
-  show('Guia da ilha','Como jogar','O relógio corre durante a rodada. Use Ver a missão atual para consultar os próximos passos.',body,
+  show('Guia da ilha','Como jogar','O relógio corre durante a rodada. Use Missão atual para consultar os próximos passos.',body,
     initial?'Explorar a ilha':'Voltar ao mapa',initial?'primary':'quiet');
 }
 function showWelcome(){
@@ -483,7 +477,7 @@ async function inspect(target=near){
       try{await action('board',{object:target.id});}
       catch(error){message(error.message);dialog.close();}
     },'primary'));
-    show(view.view==='dock'?'Travessia':'Diário de bordo',view.title,view.text,body);
+    show(view.view==='dock'?'Travessia':'Ponto do mapa',view.title,view.text,body);
   }catch(error){message(error.message);}
 }
 function showPuzzle(view){
@@ -535,7 +529,7 @@ function showPuzzle(view){
   if(state.notebook.length){
     const reference=node('details',undefined,'puzzle-reference');
     reference.append(node('summary','Consultar pistas do Diário de bordo'));
-    for(const clue of state.notebook)reference.append(node('strong',clue.title),node('p',clue.text));
+    reference.append(clueList(state.notebook));
     body.append(reference);
   }
   modalPuzzle=view.id;show('Desafio da ilha',view.title,view.text,body);
@@ -561,20 +555,25 @@ function route(start,target){
   }
   return null;
 }
-$('landmarks').replaceChildren(...objects.map(o=>button(
-  o.title,()=>{
-    if(state?.phase!=='active'&&!state?.admin)return;
-    goal={x:o.x,y:o.y,radius:2,object:o};
-    canvas.focus({preventScroll:true});
-  },'quiet'
-)));
+function visit(object){
+  if(state?.phase!=='active'&&!state?.admin)return;
+  message(object.purpose);
+  goal={x:object.x,y:object.y,radius:2,object};
+  canvas.focus({preventScroll:true});
+}
+$('landmarks').replaceChildren(...objects.map(object=>{
+  const control=button(object.label??object.title,()=>visit(object),'quiet');
+  control.title=object.purpose;
+  return control;
+}));
 canvas.onclick=event=>{
   if(state?.phase!=='active'&&!state?.admin)return;
   const box=canvas.getBoundingClientRect();
   const x=Math.floor((event.clientX-box.left)*canvas.width/box.width/TILE);
   const y=Math.floor((event.clientY-box.top)*canvas.height/box.height/TILE);
   const object=objects.find(o=>o.x===x&&o.y===y);
-  if(object||walkable(x,y))goal={x,y,radius:object?2:0,object};
+  if(object)visit(object);
+  else if(walkable(x,y))goal={x,y,radius:0};
 };
 document.addEventListener('keydown',event=>{
   if(!state||dialog.open||event.target.matches('input,textarea,button,summary')||event.ctrlKey||event.metaKey||event.altKey)return;
@@ -584,8 +583,14 @@ document.addEventListener('keydown',event=>{
 });
 document.addEventListener('keyup',event=>{if(keyHeld===event.key||keyHeld===event.key.toLowerCase())keyHeld=null;});
 window.addEventListener('blur',()=>{keyHeld=null;});
-document.querySelectorAll('[data-move]').forEach(el=>{el.onclick=()=>{goal=null;move(...el.dataset.move.split(',').map(Number));};});
-$('near').onclick=$('interact').onclick=()=>inspect();
+document.querySelectorAll('[data-move]').forEach(control=>{
+  control.onclick=()=>{
+    goal=null;
+    move(...control.dataset.move.split(',').map(Number));
+    canvas.focus({preventScroll:true});
+  };
+});
+$('near').onclick=()=>inspect();
 
 function frame(t){
   requestAnimationFrame(frame);
@@ -594,8 +599,8 @@ function frame(t){
   const p=state.players.find(person=>person.id===state.you);
   if(!p)return;
   near=(state.phase==='active'||state.admin)?objects.filter(o=>distance(p,o)<=2).sort((a,b)=>distance(p,a)-distance(p,b))[0]:null;
-  $('near').hidden=!near;$('interact').disabled=!near;
-  if(near)$('near').textContent='X · '+near.title;
+  $('near').hidden=!near;
+  if(near)$('near').textContent='X · '+near.action;
   if(!dialog.open&&t>=nextMove&&!movement){
     if(keyHeld)move(...keys[keyHeld]);
     else if(goal&&distance(p,goal)<=goal.radius){const target=goal.object;goal=null;if(target)inspect(target);}

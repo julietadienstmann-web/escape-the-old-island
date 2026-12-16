@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=13">
+<link rel="stylesheet" href="./style.css?v=14">
 <header class="top"><span class="brand"><img src="./poppers2.png" width="854" height="660" alt="">POPPERS 2.0</span><div class="top-tools"><span id="connection" role="status"></span><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></div></header>
 <main>
 <section id="lobby" class="lobby">
@@ -73,24 +73,38 @@
   <div class="game-grid">
     <div>
       <div class="screen"><canvas id="map" width="864" height="600" tabindex="0" aria-label="Mapa navegável. Use setas ou WASD para caminhar."></canvas><button id="near" class="callout" hidden></button></div>
-      <p id="game-status" class="status" role="status"></p>
-      <div class="controls"><div class="row"><button data-move="0,-1" aria-label="Cima">↑</button><button data-move="-1,0" aria-label="Esquerda">←</button><button data-move="0,1" aria-label="Baixo">↓</button><button data-move="1,0" aria-label="Direita">→</button><button id="interact">Interagir</button></div><small>Setas / WASD · X para interagir · clique no mapa</small></div>
-      <details class="landmark-panel"><summary>Pontos do mapa</summary><div id="landmarks" class="landmarks"></div></details>
+      <div class="map-toolbar">
+        <div class="row movement" role="group" aria-label="Mover avatar">
+          <button data-move="0,-1" aria-label="Cima">↑</button><button data-move="-1,0" aria-label="Esquerda">←</button><button data-move="0,1" aria-label="Baixo">↓</button><button data-move="1,0" aria-label="Direita">→</button>
+        </div>
+        <p id="game-status" class="status" role="status"></p>
+        <small>Setas / WASD para andar</small>
+      </div>
+      <section class="landmark-panel" aria-labelledby="landmark-title"><h3 id="landmark-title">Pontos do mapa</h3><div id="landmarks" class="landmarks"></div></section>
     </div>
     <aside class="sidebar">
-      <section class="panel"><div class="kicker" id="room-kind">Sala online</div><div class="room-row"><strong id="room-code"></strong><button id="invite">Copiar código</button></div><small id="copy-status" role="status"></small><ul id="crew" class="crew"></ul><button id="edit-team" class="quiet" hidden>Editar nome da equipe</button><button id="start" class="primary" hidden>Começar partida</button></section>
-      <section class="panel"><h3>Diário de bordo</h3><div class="notebook-area"><p id="empty">As pistas lidas pela equipe serão registradas aqui.</p><div id="notebook"></div></div></section>
-      <p id="room-points" class="kicker"></p>
-      <button id="controls-help" class="quiet">Como jogar</button>
-      <button id="briefing-help" class="quiet" hidden>Ver a missão atual</button>
-      <button id="open-ranking" hidden>Ver ranking do evento</button>
-      <button id="report" hidden>Ver relatório da travessia</button>
-      <button id="leave" class="quiet">Sair da sala</button>
+      <section class="panel room-panel">
+        <div class="room-heading">
+          <h3 id="room-name"></h3>
+          <button id="edit-team" class="quiet edit-room" type="button" aria-label="Editar nome da sala" title="Editar nome da sala" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16-1 5 5-1L21 7l-4-4Zm11-11 4 4"/></svg></button>
+        </div>
+        <p id="room-points" class="kicker"></p>
+        <ul id="crew" class="crew" aria-label="Participantes"></ul>
+        <button id="start" class="primary" hidden>Começar partida</button>
+      </section>
+      <section class="panel journal-panel"><h3>Diário de bordo</h3><button id="open-notebook" class="quiet">Ver pistas</button><p id="notebook-count" class="status"></p></section>
+      <div class="room-actions">
+        <button id="controls-help" class="quiet">Como jogar</button>
+        <button id="briefing-help" class="quiet" hidden>Missão atual</button>
+        <button id="open-ranking" class="quiet" hidden>Ranking</button>
+        <button id="report" class="quiet" hidden>Relatório da travessia</button>
+        <button id="leave" class="quiet">Sair da sala</button>
+      </div>
     </aside>
   </div>
 </section>
 </main>
 <dialog id="panel" aria-labelledby="dialog-title"><section id="panel-content"></section><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=13"></script>
+<script type="module" src="./client.mjs?v=14"></script>
 </html>

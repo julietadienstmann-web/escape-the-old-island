@@ -16,7 +16,7 @@ export function createEvent(code,count,publish,now=Date.now){
   function makeRoom(eventCode=null,team=null){
     let code;
     do{code=roomCode(5);}while(rooms.has(code));
-    const room={code,eventCode,team,teamName:'Equipe '+team,played:false,admin:null,phase:'waiting',deadline:null,started:null,ended:null,lastScoreAt:null,host:0,
+    const room={code,eventCode,team,teamName:'Sala '+team,played:false,admin:null,phase:'waiting',deadline:null,started:null,ended:null,lastScoreAt:null,host:0,
       created:now(),members:new Map(),read:new Set(),solved:new Set(),hints:new Map(),
       notice:eventCode?'A organização iniciará todas as ilhas ao mesmo tempo.':'Compartilhe o código e espere sua equipe chegar.'};
     rooms.set(code,room);
@@ -64,7 +64,7 @@ export function createEvent(code,count,publish,now=Date.now){
       phase:room.phase, deadline:room.deadline, serverTime:now(), notice:room.notice,
       solved:[...room.solved],
       players:[...room.members.values(),...(room.admin?[room.admin]:[])].map(p=>({id:p.slot,name:p.name,avatar:p.avatar,admin:p.admin===true,x:p.x,y:p.y,color:p.color,direction:p.direction,online:p.online})),
-      notebook:[...room.read].map(id=>({id,title:objects.find(o=>o.id===id).title,text:clues[id]})),
+      notebook:[...room.read].filter(id=>SCORED_CLUES.has(id)).map(id=>({id,title:objects.find(o=>o.id===id).title,text:clues[id]})),
       hints:[...room.hints.entries()],
       solutions:room.phase==='expired'?puzzles.map(p=>p.hints[1]):[]
     };
