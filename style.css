@@ -268,7 +268,6 @@ html{scrollbar-gutter:stable}
 .ranking-player .avatar-icon img{width:56px;height:84px}
 .table-wrap table{min-width:450px}
 
-.puzzle-progress{font-size:.88rem;color:var(--mint)}
 #room-code-help{display:block;margin-top:.24rem}
 
 .archived-card{grid-template-rows:auto auto auto 1fr;align-content:start}

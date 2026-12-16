@@ -726,8 +726,6 @@ function showPuzzle(view){
   warningIntro.setAttribute('role','status');
   const destinations=node('ul');
   warning.append(node('h3','Ainda faltam pistas'),warningIntro,destinations);
-  const note=node('p',undefined,'puzzle-progress');
-  note.setAttribute('role','status');
   const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
   const controls=node('div',undefined,'row');
   const reference=node('details',undefined,'puzzle-reference');
@@ -834,31 +832,26 @@ function showPuzzle(view){
     const listKey=found.map(clue=>clue.id).join(',');
     if(listKey!==lastClues){clues.replaceChildren(clueList(found));lastClues=listKey;}
     reference.hidden=found.length===0;
-    if(view.ordered){
-      const locked=missing.length>0;
-      const restoreFocus=!locked&&warning.contains(document.activeElement);
-      warning.hidden=!locked;
-      answerArea.hidden=locked;
-      const key=missing.join(',');
-      if(key!==lastMissing){
-        lastMissing=key;
-        warningIntro.textContent='Antes de ativar o farol, abram as pistas nestes locais:';
-        destinations.replaceChildren(...missing.map(id=>{
-          const point=objects.find(object=>object.id===id);
-          const item=node('li');
-          item.append(button(point.title,()=>{
-            dialog.close();showPoint(point);visit(point);
-          },'quiet'));
-          return item;
-        }));
-      }
-      if(restoreFocus)row.firstElementChild?.focus({preventScroll:true});
-    }else{
-      const progress=missing.length
-        ? 'Para confirmar, leia as pistas que faltam em Pontos do mapa: '+missing.map(id=>objects.find(object=>object.id===id).title).join(', ')+'.'
-        : 'As pistas estão prontas. Confira a resposta antes de confirmar.';
-      if(note.textContent!==progress)note.textContent=progress;
+    const locked=missing.length>0;
+    const restoreFocus=!locked&&warning.contains(document.activeElement);
+    warning.hidden=!locked;
+    answerArea.hidden=locked;
+    const key=missing.join(',');
+    if(key!==lastMissing){
+      lastMissing=key;
+      warningIntro.textContent=view.ordered
+        ?'Antes de ativar o farol, abram as pistas nestes locais:'
+        :'Antes de aprovar a carga, abram as pistas nestes locais:';
+      destinations.replaceChildren(...missing.map(id=>{
+        const point=objects.find(object=>object.id===id);
+        const item=node('li');
+        item.append(button(point.title,()=>{
+          dialog.close();showPoint(point);visit(point);
+        },'quiet'));
+        return item;
+      }));
     }
+    if(restoreFocus)row.firstElementChild?.focus({preventScroll:true});
     for(const choice of row.children){
       choice.setAttribute('aria-pressed',String(choices.includes(choice.dataset.choice)));
       choice.disabled=submitting;
@@ -885,13 +878,13 @@ function showPuzzle(view){
   const hintsSummary=node('summary');
   hints.append(hintsSummary,makeHints(view.id));
   controls.append(submit,undo);
-  if(view.ordered){
-    body.append(warning,answerArea);
-    answerArea.append(node('p','Arraste os símbolos para as posições numeradas ou clique neles na ordem do código.'),
-      row,selection,controls,feedback,reference,hints);
-  }else body.append(note,row,selection,controls,feedback,reference,hints);
+  const instructions=view.ordered
+    ?'Arraste os símbolos para as posições numeradas ou clique neles na ordem do código.'
+    :view.text;
+  body.append(warning,answerArea);
+  answerArea.append(node('p',instructions),row,selection,controls,feedback,reference,hints);
   modalPuzzle=view.id;updatePuzzle=update;update();
-  show('Desafio da ilha',view.title,view.ordered?'':view.text,body);
+  show('Desafio da ilha',view.title,'',body);
 }
 
 async function move(dx,dy){
