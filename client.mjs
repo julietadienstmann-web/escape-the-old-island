@@ -639,12 +639,11 @@ async function inspect(target=near){
   }catch(error){message(error.message);}
 }
 function showPuzzle(view){
-  const choices=[], body=node('div'), row=node('div',undefined,'choices row');
+  const choices=view.ordered?Array(view.count).fill(null):[];
+  const names=new Map(view.options.map(([id,label])=>[id,label.split(' · ')[0]]));
+  const body=node('div'), row=node('div',undefined,view.ordered?'choices row draggable-choices':'choices row');
+  let dragged=null;
   const selection=node(view.ordered?'ol':'p',undefined,view.ordered?'signal-slots':'selection');
-  if(view.ordered){
-    selection.setAttribute('aria-label','Ordem dos símbolos no código');
-    for(let index=0;index<view.count;index++)selection.append(node('li'));
-  }
   const required=view.needs??objects.filter(object=>view.missing.includes(object.title)).map(object=>object.id);
   const note=node('p',undefined,'puzzle-progress');
   note.setAttribute('role','status');
@@ -654,11 +653,15 @@ function showPuzzle(view){
   const clues=node('div');
   reference.append(node('summary','Pistas deste desafio'),clues);
   let submitting=false, asking=false, lastClues='';
-  const undo=button('Limpar seleção',()=>{choices.length=0;feedback.textContent='';update();});
+  const undo=button('Limpar seleção',()=>{
+    if(view.ordered)choices.fill(null);
+    else choices.length=0;
+    changed();
+  });
   const submit=button(view.ordered?'Confirmar código':'Confirmar carga',async()=>{
     submitting=true;update();
     try{
-      const result=await action('solve',{object:view.id,choices:[...choices]});
+      const result=await action('solve',{object:view.id,choices:choices.filter(Boolean)});
       feedback.textContent=result.message;
       if(result.solved&&modalPuzzle===view.id&&dialog.open)dialog.close();
     }catch(error){feedback.textContent=error.message;}
@@ -670,13 +673,64 @@ function showPuzzle(view){
     catch(error){feedback.textContent=error.message;}
     finally{asking=false;update();}
   });
+  function changed(){
+    feedback.textContent='';
+    update();
+  }
+  function bindDrag(control,choice){
+    control.ondragstart=event=>{
+      dragged=choice();
+      if(!dragged||submitting){event.preventDefault();return;}
+      event.dataTransfer.setData('text/plain',names.get(dragged));
+      event.dataTransfer.effectAllowed='move';
+    };
+    control.ondragend=()=>{
+      dragged=null;
+      selection.querySelector('.drag-over')?.classList.remove('drag-over');
+    };
+  }
+  if(view.ordered){
+    selection.setAttribute('aria-label','Ordem dos símbolos no código');
+    for(let index=0;index<view.count;index++){
+      const slot=node('li');
+      const piece=button('Vazio',()=>{choices[index]=null;changed();},'signal-piece');
+      slot.append(node('span',(index+1)+'º símbolo'),piece);
+      bindDrag(piece,()=>choices[index]);
+      slot.ondragover=event=>{
+        if(!dragged||submitting)return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect='move';
+        slot.classList.add('drag-over');
+      };
+      slot.ondragleave=event=>{
+        if(!slot.contains(event.relatedTarget))slot.classList.remove('drag-over');
+      };
+      slot.ondrop=event=>{
+        if(!dragged||submitting)return;
+        event.preventDefault();
+        const origin=choices.indexOf(dragged);
+        if(origin!==index){
+          if(origin!==-1)choices[origin]=choices[index];
+          choices[index]=dragged;
+          changed();
+        }
+        dragged=null;
+        slot.classList.remove('drag-over');
+      };
+      selection.append(slot);
+    }
+  }
   function update(){
-    const chosen=choices.map(id=>view.options.find(([key])=>key===id)[1].split(' · ')[0]);
+    const chosen=choices.filter(Boolean);
     if(view.ordered){
       for(const [index,slot] of [...selection.children].entries()){
-        slot.replaceChildren(node('span',(index+1)+'º símbolo'),node('strong',chosen[index]??'Vazio'));
+        const piece=slot.querySelector('button'), chosenId=choices[index], name=names.get(chosenId);
+        piece.textContent=name??'Vazio';
+        piece.draggable=Boolean(chosenId)&&!submitting;
+        piece.disabled=!chosenId||submitting;
+        piece.setAttribute('aria-label',(index+1)+'º símbolo: '+(name?name+'. Clique para retirar.':'vazio'));
       }
-    }else selection.textContent=chosen.length?chosen.join(' + '):'Nenhuma caixa selecionada';
+    }else selection.textContent=chosen.length?chosen.map(id=>names.get(id)).join(' + '):'Nenhuma caixa selecionada';
     const notebook=state?.notebook??[];
     const missing=required.filter(id=>!notebook.some(clue=>clue.id===id));
     const found=notebook.filter(clue=>!view.needs||required.includes(clue.id));
@@ -691,24 +745,32 @@ function showPuzzle(view){
       choice.setAttribute('aria-pressed',String(choices.includes(choice.dataset.choice)));
       choice.disabled=submitting;
     }
-    undo.disabled=submitting||!choices.length;
-    submit.disabled=submitting||choices.length!==view.count||missing.length>0;
+    undo.disabled=submitting||!chosen.length;
+    submit.disabled=submitting||chosen.length!==view.count||missing.length>0;
     hint.textContent=(state?.hints??[]).some(([id,count])=>id===view.id&&count>0)?'Ver solução':'Pedir dica';
     hint.disabled=asking;
   }
   for(const [id,label,sign] of view.options){
     const choice=button(sign+' '+label,()=>{
       const index=choices.indexOf(id);
-      if(index>=0)choices.splice(index,1);
+      if(view.ordered){
+        const slot=index===-1?choices.indexOf(null):index;
+        if(slot!==-1)choices[slot]=index===-1?id:null;
+      }else if(index>=0)choices.splice(index,1);
       else if(choices.length<view.count)choices.push(id);
-      feedback.textContent='';update();
+      changed();
     });
-    choice.dataset.choice=id;row.append(choice);
+    choice.dataset.choice=id;
+    if(view.ordered){choice.draggable=true;bindDrag(choice,()=>id);}
+    row.append(choice);
   }
   controls.append(submit,undo,hint);
   body.append(note,row,selection,controls,feedback,reference);
   modalPuzzle=view.id;updatePuzzle=update;update();
-  show('Desafio da ilha',view.title,view.text,body);
+  const instructions=view.ordered
+    ?'Arraste os símbolos para as posições de 1 a 4. Para trocar dois símbolos, arraste um sobre o outro. Você também pode clicar nos símbolos na ordem do código.'
+    :view.text;
+  show('Desafio da ilha',view.title,instructions,body);
 }
 
 async function move(dx,dy){

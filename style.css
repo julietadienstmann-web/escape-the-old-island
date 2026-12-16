@@ -163,9 +163,13 @@ html{scrollbar-gutter:stable}
 #panel>[data-music-toggle]{margin-top:.85rem}
 .signal-slots{list-style:none;padding:0;margin:.75rem 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem}
 .signal-slots li{padding:.35rem;background:#14262b;border:1px solid var(--border);overflow-wrap:anywhere}
-.signal-slots span,.signal-slots strong{display:block}
-.signal-slots span{font-size:.72rem;color:var(--muted)}
-.signal-slots strong{font-size:.86rem;color:var(--sand)}
+.signal-slots span{display:block;font-size:.72rem;color:var(--muted)}
+.signal-piece{display:block;width:100%;text-align:left;padding:.13rem 0;border:0;background:transparent;color:var(--sand);font-size:.86rem;overflow-wrap:anywhere}
+.signal-piece:hover{background:transparent}
+.signal-piece:disabled{opacity:1;color:var(--muted)}
+.draggable-choices [draggable=true],.signal-piece[draggable=true]{cursor:grab}
+.draggable-choices [draggable=true]:active,.signal-piece[draggable=true]:active{cursor:grabbing}
+.signal-slots .drag-over{border-color:var(--mint);background:#294b43}
 
 .lobby[data-entry=profile] .lobby-intro{display:none}
 .lobby[data-entry=profile] .welcome{display:grid;grid-template-rows:minmax(0,1fr);align-items:center;overflow:visible}
