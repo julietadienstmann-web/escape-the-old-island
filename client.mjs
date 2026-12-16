@@ -153,6 +153,15 @@ function receive(next){
     $('start').hidden=!(next.host&&next.phase==='waiting');
     const finished=['won','expired','left'].includes(next.phase);
     $('report').hidden=!finished||next.admin;
+    const completed=[next.solved.includes('beacon'),next.solved.includes('cargo'),next.phase==='won'];
+    const current=next.phase==='active'?completed.indexOf(false):-1;
+    for(const [index,step] of [...$('milestone-list').children].entries()){
+      step.classList.toggle('done',completed[index]);
+      if(index===current)step.setAttribute('aria-current','step');
+      else step.removeAttribute('aria-current');
+      step.firstElementChild.textContent=completed[index]?'✓':String(index+1);
+      step.lastElementChild.textContent=completed[index]?'Concluída':index===current?'Agora':'Pendente';
+    }
     $('crew').replaceChildren(...next.players.map(p=>{
       const item=node('li',undefined,p.online?'crew-item':'crew-item offline');
       item.append(avatarIcon(p.avatar),node('span',p.name+(p.id===next.you?' (você)':'')));

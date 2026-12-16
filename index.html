@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=25">
+<link rel="stylesheet" href="./style.css?v=26">
 <header class="top"><span class="brand"><img src="./poppers2.png" width="854" height="660" alt="">POPPERS 2.0</span><div class="top-tools"><span id="connection" role="status"></span><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></div></header>
 <main>
 <section id="lobby" class="lobby">
@@ -19,10 +19,11 @@
     <p>A última balsa precisa do sinal do farol e de uma carga aprovada. Reúnam sua equipe e preparem a travessia em até 20 minutos.</p></div>
     <div class="entry-stage">
     <div id="player-entry" class="row">
-      <button id="enter-game" class="primary">Entrar no jogo</button>
+      <button id="enter-game" class="primary">Entrar com código</button>
       <button id="play-solo">Jogar sozinho</button>
     </div>
     <form id="room-entry" class="join" hidden>
+      <h3>Entrar em uma sala</h3>
       <label for="room-entry-code">Código da sala</label>
       <input id="room-entry-code" maxlength="30" autocomplete="off" spellcheck="false" placeholder="ABCD2345-XY346" aria-describedby="room-code-help" required>
       <small id="room-code-help">Use o código que a organização enviou.</small>
@@ -74,7 +75,7 @@
 <section id="game" hidden>
   <div class="summary"><div><span class="kicker">Escape The Old Island</span><h2 id="objective">Cais antigo</h2></div><div class="clock-box"><span class="kicker">Partida</span><strong id="clock">20:00</strong></div></div>
   <div class="game-grid">
-    <div>
+    <div class="map-area">
       <div class="screen"><canvas id="map" width="864" height="600" tabindex="0" aria-label="Mapa navegável. Use setas ou WASD para caminhar."></canvas><button id="near" class="callout" hidden></button></div>
       <div class="map-toolbar">
         <div class="movement" role="group" aria-labelledby="movement-label">
@@ -90,6 +91,15 @@
       </div>
       <section class="landmark-panel" aria-labelledby="landmark-title"><h3 id="landmark-title">Pontos do mapa</h3><div id="landmarks" class="landmarks"></div><div class="landmark-detail-slot"><div id="landmark-detail" class="landmark-detail" hidden><p id="landmark-description" aria-live="polite" aria-atomic="true"></p><button id="landmark-go" type="button" class="quiet" hidden>Ir até o local</button></div></div></section>
     </div>
+    <section class="panel milestones" aria-labelledby="milestone-title">
+      <h3 id="milestone-title">Etapas da travessia</h3>
+      <ol id="milestone-list">
+        <li><span class="milestone-marker" aria-hidden="true">1</span><span>Acender o farol</span><small>Pendente</small></li>
+        <li><span class="milestone-marker" aria-hidden="true">2</span><span>Aprovar a carga</span><small>Pendente</small></li>
+        <li><span class="milestone-marker" aria-hidden="true">3</span><span>Embarcar na balsa</span><small>Pendente</small></li>
+      </ol>
+      <p>Visite os pontos e leia as pistas em qualquer ordem. Conclua estas três etapas na ordem da lista.</p>
+    </section>
     <aside class="sidebar">
       <section class="panel room-panel">
         <div class="room-heading">
@@ -114,5 +124,5 @@
 </main>
 <dialog id="panel" aria-labelledby="dialog-title" aria-describedby="dialog-copy"><button type="button" id="close-panel" class="quiet close-panel" aria-label="Fechar janela" title="Fechar janela">×</button><section id="panel-content"></section><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=25.1"></script>
+<script type="module" src="./client.mjs?v=26"></script>
 </html>
