@@ -2,7 +2,7 @@ import { clues, puzzles, validate } from './puzzles.mjs?v=45';
 import { AVATARS, nameKey, safeName } from './names.mjs';
 import { roomCode } from './room-code.mjs';
 import { MAX_PLAYERS, SPAWN, distance, isBoardingTile, objects, walkable } from './world.mjs?v=43';
-import { MINUTE_MS, ROUND_MINUTES, OPENING_MS } from './round-timing.mjs?v=45';
+import { MINUTE_MS, ROUND_MINUTES, OPENING_MS } from './round-timing.mjs?v=47';
 
 const ROUND=ROUND_MINUTES*MINUTE_MS;
 const SCORED_CLUES=new Set(puzzles.flatMap(puzzle=>puzzle.needs));
