@@ -12,7 +12,7 @@ export const objects = [
   { id:'manifest', group:'cargo', x:17, y:11, title:'Manifesto da balsa', action:'Ler manifesto', purpose:'Confira os tipos de carga e o limite de peso.', type:'book' },
   { id:'inspection', group:'cargo', x:9, y:17, title:'Posto de inspeção', action:'Ver inspeção', purpose:'Veja quais caixas estão autorizadas.', type:'board' },
   { id:'cargo', group:'cargo', x:24, y:16, title:'Galpão de carregamento', action:'Escolher carga', purpose:'Escolha as duas caixas que cumprem as regras.', type:'crate', challenge:1 },
-  { id:'dock', group:'trip', ...DOCK, title:'Balsa', action:'Ver balsa', purpose:'Embarque quando o farol estiver aceso e a carga estiver liberada.', type:'boat' }
+  { id:'dock', group:'trip', ...DOCK, title:'Balsa', action:'Ver balsa', purpose:'Depois de aprovar a carga, caminhe até o cais com as setas ou WASD.', type:'boat' }
 ];
 
 export const paths = [

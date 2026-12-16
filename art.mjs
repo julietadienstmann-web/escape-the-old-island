@@ -1,4 +1,4 @@
-import { WIDTH, HEIGHT, TILE, trees, objects } from './world.mjs?v=35';
+import { WIDTH, HEIGHT, TILE, trees, objects } from './world.mjs?v=39';
 import { AVATARS } from './names.mjs';
 import { makeLandscape, drawTide, drawTree } from './landscape.mjs?v=35';
 
@@ -84,7 +84,6 @@ function boat(g,x,y){
 }
 function prop(g,obj){
   const x=obj.x*TILE+12,y=obj.y*TILE+13;
-  if(obj.type==='boat'){boat(g,x+32,y+22);return;}
   fill(g,'#27383868',x-11,y+2,24,6);
   if(obj.type==='book'){
     fill(g,'#63483c',x-11,y-8,22,14);
@@ -143,10 +142,11 @@ const scenery=[
   {y:10.9,draw:g=>cabin(g,24*TILE+12,11*TILE+12)},
   ...objects.filter(o=>o.type!=='boat').map(o=>({y:o.y,draw:g=>prop(g,o)}))
 ];
-export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labels=true,departure=0){
+export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labels=true,departure=0,passengers=null){
   g.drawImage(bg,-seaPadding,-seaPadding);
   drawTide(g,t);
-  const avatars=players.map(p=>({y:p.y+.2,draw:ctx=>avatar(ctx,p,t,p.id===you)}));
+  const ashore=players.filter(player=>!player.boarded);
+  const avatars=ashore.map(p=>({y:p.y+.2,draw:ctx=>avatar(ctx,p,t,p.id===you)}));
   [...scenery,...avatars].sort((a,b)=>a.y-b.y).forEach(item=>item.draw(g));
   const dock=objects.find(object=>object.type==='boat');
   const x=dock.x*TILE+44+280*departure*departure,y=dock.y*TILE+34+58*departure;
@@ -154,6 +154,14 @@ export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labe
     for(let i=0;i<5;i++)fill(g,'#b9efdfaa',x-43-i*9,y+(i%2===0?-3:3),7+2*i,2);
   }
   boat(g,x,y);
+  const aboard=passengers??players.filter(player=>player.boarded);
+  const seats=[[-26,1],[-13,3],[0,4],[13,4],[26,1]];
+  for(const [index,player] of aboard.entries()){
+    const [dx,dy]=seats[index];
+    g.save();g.translate(x+dx,y+dy);g.scale(.47,.47);
+    avatar(g,{...player,x:-.5,y:-.5,direction:'down'},0,player.id===you);
+    g.restore();
+  }
   if(labels)for(const o of objects){
     if(departure>0&&o.type==='boat')continue;
     const x=o.x*TILE+12,y=o.y*TILE+28,done=solved.includes(o.id)||read.includes(o.id);
@@ -169,7 +177,7 @@ export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labe
     g.fillText(done?'✓':o.challenge!==undefined?'!':o.type==='boat'?'→':'?',marker,y);
     g.font='bold 12px monospace';g.fillStyle=selected?'#fff0b7':'#f5f3df';g.fillText(label,x+7,y+1);
   }
-  if(labels)for(const p of players)avatarTag(g,p,p.id===you);
+  if(labels)for(const p of ashore)avatarTag(g,p,p.id===you);
   if(near){
     g.strokeStyle='#fff1bc';g.lineWidth=2;g.strokeRect(near.x*TILE+2,near.y*TILE+2,20,20);
   }

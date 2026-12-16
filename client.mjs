@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
-import { TILE, distance, objects, walkable } from './world.mjs?v=35';
-import { drawMap } from './art.mjs?v=35';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=35';
+import { TILE, distance, objects, walkable } from './world.mjs?v=39';
+import { drawMap } from './art.mjs?v=39';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=39';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -31,8 +31,8 @@ const briefings=[
   },{
     title:'Carga aprovada!',
     intro:'O farol e a carga foram aprovados. A travessia para o Poppers 2.0 está liberada.',
-    steps:['Reúnam-se na Balsa, no cais à direita do mapa.','Confiram quantas pessoas chegaram. Uma pessoa pode confirmar o embarque da equipe.'],
-    first:'Seguir até a balsa'
+    steps:['Caminhem com as setas ou WASD até a Balsa, no cais à direita do mapa.','Reúnam a equipe no cais. Cada pessoa sobe na balsa e, quando todos estiverem a bordo, uma pessoa confirma a partida.'],
+    first:'Voltar ao mapa'
   }
 ];
 const query=new URL(location.href).searchParams;
@@ -140,15 +140,8 @@ function receive(next){
   $('landmark-go').disabled=!canWalk;
   $('landmark-go').textContent=canWalk?'Ir até o local':next.phase==='waiting'?'Aguardando a largada':'Rodada encerrada';
   startOpening();
-  const dockStatus=$('dock-headcount');
-  if(dockStatus){
-    const dock=objects.find(object=>object.type==='boat');
-    const crew=next.players.filter(player=>player.online&&!player.admin);
-    const ready=crew.filter(player=>distance(player,dock)<=2).length;
-    const count=ready+' de '+crew.length+' no cais';
-    if(dockStatus.textContent!==count)dockStatus.textContent=count;
-  }
-  const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.deadline,next.points,next.solved,next.notebook,next.hints,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
+  updateBoatControls();
+  const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.deadline,next.points,next.solved,next.notebook,next.hints,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin,p.boarded])]);
   if(hash!==rendered){
     rendered=hash;
     $('room-name').textContent=next.solo?'Partida individual':next.teamName;
@@ -615,10 +608,7 @@ function showWelcome(){
 }
 function showBriefing(step){
   const phase=briefings[step];
-  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(phase.steps),phase.first,'primary',step===2?()=>{
-    const dock=objects.find(object=>object.type==='boat');
-    dialog.close();showPoint(dock);visit(dock);
-  }:undefined);
+  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(phase.steps),phase.first,'primary');
 }
 function openPendingBrief(){
   if(openingAt!==null||pendingBrief===null||dialog.open||!state||state.phase!=='active'||$('game').hidden)return;
@@ -690,6 +680,46 @@ for(const control of document.querySelectorAll('[data-hints]')){
   };
 }
 
+function updateBoatControls(){
+  const panel=$('dock-boarding');
+  if(!panel||!state)return;
+  const crew=state.players.filter(player=>player.online&&!player.admin);
+  const aboard=crew.filter(player=>player.boarded).length;
+  const you=crew.find(player=>player.id===state.you);
+  const counter=$('dock-headcount');
+  const count=aboard+' de '+crew.length+' a bordo';
+  if(counter.textContent!==count)counter.textContent=count;
+  $('board-boat').hidden=Boolean(you?.boarded);
+  $('leave-boat').hidden=!you?.boarded;
+}
+function boardingControls(dock){
+  const body=node('div');body.id='dock-boarding';
+  const counter=node('p',undefined,'dock-headcount');
+  counter.id='dock-headcount';counter.setAttribute('role','status');
+  const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
+  const controls=node('div',undefined,'row');
+  const actions=[
+    ['board','board-boat','Subir na balsa','primary'],
+    ['disembark','leave-boat','Descer da balsa','quiet'],
+    ['depart','depart-boat','Partir em viagem','primary']
+  ];
+  for(const [operation,id,label,style] of actions){
+    const control=button(label,async()=>{
+      control.disabled=true;
+      feedback.textContent='';
+      try{
+        await action(operation,{object:dock.id});
+        updateBoatControls();
+        if(operation==='board'&&dialog.open)$('depart-boat')?.focus({preventScroll:true});
+      }catch(error){feedback.textContent=error.message;}
+      finally{control.disabled=false;}
+    },style);
+    control.id=id;controls.append(control);
+  }
+  body.append(counter,controls,feedback);
+  return body;
+}
+
 async function inspect(target=near){
   if(openingAt!==null||!target||!state||dialog.open||(state.phase!=='active'&&!state.admin))return;
   const room=state.code;
@@ -697,21 +727,12 @@ async function inspect(target=near){
     const view=await action('inspect',{object:target.id});
     if(state?.code!==room||(state.phase!=='active'&&!state.admin))return;
     if(view.view==='puzzle'){showPuzzle(view);return;}
-    const body=node('div');
-    if(view.view==='dock'){
-      if(!state.solo){
-        const crew=state.players.filter(player=>player.online&&!player.admin);
-        const ready=crew.filter(player=>distance(player,target)<=2).length;
-        const count=node('p',ready+' de '+crew.length+' no cais','dock-headcount');
-        count.id='dock-headcount';count.setAttribute('role','status');
-        body.append(count);
-      }
-      body.append(button(state.solo?'Embarcar':'Embarcar com a equipe',async()=>{
-      try{await action('board',{object:target.id});}
-      catch(error){message(error.message);dialog.close();}
-    },'primary'));
-    }
-    show(view.view==='dock'?'Travessia':'Ponto do mapa',view.title,clueText(target.id,view.text),body);
+    const body=view.view==='dock'?boardingControls(target):null;
+    const copy=view.view==='dock'&&state.solo
+      ?'Você resolveu os enigmas e já pode deixar a Ilha Antiga. Suba na balsa e confirme a partida rumo ao Poppers 2.0.'
+      :view.text;
+    show(view.view==='dock'?'Travessia':'Ponto do mapa',view.title,clueText(target.id,copy),body);
+    updateBoatControls();
   }catch(error){message(error.message);}
 }
 function showPuzzle(view){
@@ -914,10 +935,11 @@ function showPoint(object){
   }
   const detail=$('landmark-detail');
   detail.hidden=!object;
+  $('landmark-go').hidden=object?.type==='boat';
   if(object)$('landmark-description').replaceChildren(node('strong',object.title),node('span',object.purpose));
 }
 function visit(object){
-  if(!object||openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
+  if(!object||object.type==='boat'||openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
   message('Indo até '+(object.label??object.title)+'.');
   goal={x:object.x,y:object.y,radius:2,object};
   canvas.focus({preventScroll:true});
@@ -1011,7 +1033,7 @@ function frame(t){
   }else{
     const departure=state.phase==='won'&&!reduced
       ?departureAt===null?1:Math.min(1,(t-departureAt)/2450):0;
-    drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read,true,departure);
+    drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read,true,departure,state.passengers);
     if(departureAt!==null&&departure>=1){departureAt=null;showReport();}
   }
   if(opening&&progress===1){
