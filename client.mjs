@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
-import { TILE, distance, objects, walkable } from './world.mjs?v=14';
+import { TILE, distance, objects, walkable } from './world.mjs?v=21';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=20';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=21';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -35,7 +35,7 @@ const briefings=[
 ];
 const query=new URL(location.href).searchParams;
 let invitedRoom=query.get('ilha'), invitedEvent=query.get('evento');
-let mode='home', welcomeSeen=false, introStarted=false, openingAt=null;
+let mode='home', entryVersion=0, welcomeSeen=false, introStarted=false, openingAt=null, updatePuzzle;
 canOrganize().then(allowed=>{
   if(allowed)entry('organizer');
   else if(query.has('organizar')){
@@ -44,7 +44,7 @@ canOrganize().then(allowed=>{
 });
 if(invitedRoom&&invitedEvent)entry('group','Sala '+invitedRoom);
 function entry(next,title=''){
-  mode=next;
+  mode=next;entryVersion++;
   const choosingAvatar=next==='solo'||next==='group';
   $('lobby').dataset.entry=choosingAvatar?'profile':next;
   $('player-entry').hidden=next!=='home';
@@ -62,16 +62,17 @@ $('play-solo').onclick=()=>entry('solo','Partida individual');
 $('cancel-entry').onclick=$('cancel-profile').onclick=()=>entry('home');
 $('room-entry').onsubmit=async event=>{
   event.preventDefault();
-  const control=$('find-room');
-  control.disabled=true;
+  const control=$('find-room'), version=entryVersion;
+  control.disabled=true;control.textContent='Buscando sala…';
   $('lobby-error').textContent='';
   try{
     const invite=parseInvite($('room-entry-code').value);
     const preview=await rpc('/room/preview',{room:invite.room},invite.event);
+    if(version!==entryVersion)return;
     invitedEvent=invite.event;invitedRoom=invite.room;
     entry('group',preview.name);
-  }catch(error){$('lobby-error').textContent=error.message;}
-  finally{control.disabled=false;}
+  }catch(error){if(version===entryVersion)$('lobby-error').textContent=error.message;}
+  finally{control.disabled=false;control.textContent='Continuar';}
 };
 function message(text){$('game-status').textContent=text;}
 function node(tag,text,klass){
@@ -161,6 +162,7 @@ function receive(next){
       if(modalPuzzle&&next.solved.includes(modalPuzzle)&&dialog.open)dialog.close();
       else openPendingBrief();
     }
+    if(dialog.open&&modalPuzzle&&next.phase==='active')updatePuzzle?.();
     if(!next.admin&&finished&&next.phase!==last){
       pendingBrief=null;
       endOpening();
@@ -190,7 +192,8 @@ function listen(){
 }
 async function join(){
   $('lobby-error').textContent='';
-  $('join').disabled=true;
+  const control=$('join'), back=$('cancel-profile'), label=control.textContent;
+  control.disabled=true;back.disabled=true;control.textContent='Entrando…';
   prepareMusic();
   try{
     rendered='';
@@ -198,7 +201,7 @@ async function join(){
     const joined=await api('/room',{room:invitedRoom,...profile()});
     showGame(joined);
   }catch(error){$('lobby-error').textContent=error.message;}
-  finally{$('join').disabled=false;}
+  finally{control.disabled=false;back.disabled=false;control.textContent=label;}
 }
 function showGame(joined){
   rendered='';
@@ -323,11 +326,12 @@ function managePlayer(room,player){
 function board(view){
   eventView=view;
   const hash=JSON.stringify(view);
+  $('event-status').textContent=view.complete?'Todas as salas terminaram.':
+    view.started?'Rodada em andamento. Os pontos são atualizados durante o jogo.':
+    view.organizer?'Distribua os códigos e inicie a rodada quando os grupos estiverem prontos.':'A rodada ainda não começou.';
   if(eventHash===hash)return;
   eventHash=hash;
-  $('event-title').textContent=view.complete?'Ranking final':'Painel do evento';
-  $('event-status').textContent=view.complete?'Todas as salas terminaram.':
-    view.started?'Rodada em andamento. Os pontos são atualizados durante o jogo.':'Distribua os códigos das salas e inicie a rodada quando as equipes estiverem prontas.';
+  $('event-title').textContent=view.complete?'Ranking final':view.organizer?'Painel do evento':'Ranking do evento';
   $('event-start').hidden=!view.organizer||view.started;
   $('add-room').hidden=!view.organizer||view.complete;
   $('team-invites').hidden=!view.organizer;
@@ -443,10 +447,12 @@ function show(label,title,copy,body,returnText='Voltar ao mapa',returnStyle='qui
   const section=$('panel-content');
   section.replaceChildren(node('div',label,'kicker'),node('h2',title),node('p',copy));
   section.children[1].id='dialog-title';
+  section.children[2].id='dialog-copy';
   if(body)section.append(body);
   const proceed=button(returnText,typeof next==='function'?next:()=>dialog.close(),returnStyle);
   section.append(proceed);
-  if(!dialog.open){dialog.showModal();proceed.focus({preventScroll:true});}
+  if(!dialog.open)dialog.showModal();
+  proceed.focus({preventScroll:true});
   dialog.scrollTop=0;
   keyHeld=null;goal=null;
 }
@@ -486,7 +492,7 @@ $('briefing-help').onclick=()=>{if(state?.phase==='active')showBriefing(state.so
 $('close-panel').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>{
   if(!dialog.open)dialog.classList.remove('opening-brief');
-  modalPuzzle=null;keyHeld=null;
+  modalPuzzle=null;updatePuzzle=null;keyHeld=null;
   if(state)canvas.focus({preventScroll:true});
   openPendingBrief();
 });
@@ -532,24 +538,30 @@ function showPuzzle(view){
     selection.setAttribute('aria-label','Ordem dos símbolos no código');
     for(let index=0;index<view.count;index++)selection.append(node('li'));
   }
-  const note=node('p',view.missing.length?'Ainda faltam pistas: '+view.missing.join(', ')+'. Abra Pontos do mapa para encontrar esses locais.':'Todas as pistas estão no Diário de bordo. Consulte o diário para montar a resposta.');
+  const required=view.needs??objects.filter(object=>view.missing.includes(object.title)).map(object=>object.id);
+  const note=node('p',undefined,'puzzle-progress');
+  note.setAttribute('role','status');
   const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
   const controls=node('div',undefined,'row');
-  const undo=button('Limpar seleção',()=>{choices.length=0;update();});
+  const reference=node('details',undefined,'puzzle-reference');
+  const clues=node('div');
+  reference.append(node('summary','Pistas deste desafio'),clues);
+  let submitting=false, asking=false, lastClues='';
+  const undo=button('Limpar seleção',()=>{choices.length=0;feedback.textContent='';update();});
   const submit=button(view.ordered?'Confirmar código':'Confirmar carga',async()=>{
-    submit.disabled=true;
+    submitting=true;update();
     try{
-      const result=await action('solve',{object:view.id,choices});
+      const result=await action('solve',{object:view.id,choices:[...choices]});
       feedback.textContent=result.message;
       if(result.solved&&modalPuzzle===view.id&&dialog.open)dialog.close();
     }catch(error){feedback.textContent=error.message;}
-    finally{update();}
+    finally{submitting=false;update();}
   },'primary');
   const hint=button('Pedir dica',async()=>{
-    hint.disabled=true;
+    asking=true;update();
     try{feedback.textContent=(await action('hint',{object:view.id})).message;}
     catch(error){feedback.textContent=error.message;}
-    finally{hint.disabled=false;}
+    finally{asking=false;update();}
   });
   function update(){
     const chosen=choices.map(id=>view.options.find(([key])=>key===id)[1].split(' · ')[0]);
@@ -557,27 +569,39 @@ function showPuzzle(view){
       for(const [index,slot] of [...selection.children].entries()){
         slot.replaceChildren(node('span',(index+1)+'º símbolo'),node('strong',chosen[index]??'Vazio'));
       }
-    }else selection.textContent=chosen.join(' + ');
-    for(const choice of row.children)choice.setAttribute('aria-pressed',String(choices.includes(choice.dataset.choice)));
-    submit.disabled=choices.length!==view.count;
+    }else selection.textContent=chosen.length?chosen.join(' + '):'Nenhuma caixa selecionada';
+    const notebook=state?.notebook??[];
+    const missing=required.filter(id=>!notebook.some(clue=>clue.id===id));
+    const found=notebook.filter(clue=>!view.needs||required.includes(clue.id));
+    const listKey=found.map(clue=>clue.id).join(',');
+    if(listKey!==lastClues){clues.replaceChildren(clueList(found));lastClues=listKey;}
+    reference.hidden=found.length===0;
+    const progress=missing.length
+      ? 'Para confirmar, leia as pistas que faltam em Pontos do mapa: '+missing.map(id=>objects.find(object=>object.id===id).title).join(', ')+'.'
+      : 'As pistas estão prontas. Confira a resposta antes de confirmar.';
+    if(note.textContent!==progress)note.textContent=progress;
+    for(const choice of row.children){
+      choice.setAttribute('aria-pressed',String(choices.includes(choice.dataset.choice)));
+      choice.disabled=submitting;
+    }
+    undo.disabled=submitting||!choices.length;
+    submit.disabled=submitting||choices.length!==view.count||missing.length>0;
+    hint.textContent=(state?.hints??[]).some(([id,count])=>id===view.id&&count>0)?'Ver solução':'Pedir dica';
+    hint.disabled=asking;
   }
   for(const [id,label,sign] of view.options){
     const choice=button(sign+' '+label,()=>{
       const index=choices.indexOf(id);
       if(index>=0)choices.splice(index,1);
       else if(choices.length<view.count)choices.push(id);
-      update();
+      feedback.textContent='';update();
     });
     choice.dataset.choice=id;row.append(choice);
   }
-  update();controls.append(submit,undo,hint);body.append(note,row,selection,controls,feedback);
-  if(state.notebook.length){
-    const reference=node('details',undefined,'puzzle-reference');
-    reference.append(node('summary','Consultar pistas do Diário de bordo'));
-    reference.append(clueList(state.notebook));
-    body.append(reference);
-  }
-  modalPuzzle=view.id;show('Desafio da ilha',view.title,view.text,body);
+  controls.append(submit,undo,hint);
+  body.append(note,row,selection,controls,feedback,reference);
+  modalPuzzle=view.id;updatePuzzle=update;update();
+  show('Desafio da ilha',view.title,view.text,body);
 }
 
 async function move(dx,dy){

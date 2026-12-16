@@ -1,7 +1,7 @@
-import { clues, puzzles, validate } from './puzzles.mjs?v=11';
+import { clues, puzzles, validate } from './puzzles.mjs?v=21';
 import { AVATARS, nameKey, safeName } from './names.mjs';
 import { roomCode } from './room-code.mjs';
-import { MAX_PLAYERS, SPAWN, distance, objects, walkable } from './world.mjs';
+import { MAX_PLAYERS, SPAWN, distance, objects, walkable } from './world.mjs?v=21';
 
 const MINUTE=60_000, ROUND=20*MINUTE;
 const SCORED_CLUES=new Set(puzzles.flatMap(puzzle=>puzzle.needs));
@@ -18,7 +18,7 @@ export function createEvent(code,count,publish,now=Date.now){
     do{code=roomCode(5);}while(rooms.has(code));
     const room={code,eventCode,team,teamName:'Sala '+team,played:false,admin:null,phase:'waiting',deadline:null,started:null,ended:null,lastScoreAt:null,host:0,
       created:now(),members:new Map(),participants:new Map(),read:new Set(),solved:new Set(),hints:new Map(),
-      notice:eventCode?'A organização iniciará todas as ilhas ao mesmo tempo.':'Compartilhe o código e espere sua equipe chegar.'};
+      notice:eventCode?'Você já entrou. Aguarde a organização iniciar a rodada.':'Compartilhe o código e espere sua equipe chegar.'};
     rooms.set(code,room);
     return room;
   }
@@ -123,14 +123,14 @@ export function createEvent(code,count,publish,now=Date.now){
         return {view:'clue',title:obj.title,text:clues[obj.id]};
       }
       if(obj.id==='dock'){
-        if(room.solved.size<2) return {view:'clue',title:obj.title,text:'O cais aguarda o sinal do farol e o manifesto da carga.'};
-        return {view:'dock',title:obj.title,text:'A travessia está liberada. Embarcar encerra a partida para toda a equipe.'};
+        if(room.solved.size<2) return {view:'clue',title:obj.title,text:room.solved.has('beacon')?'As luzes já estão acesas. Falta aprovar as duas caixas no galpão.':'Para embarcar, acenda o farol e aprove duas caixas no galpão.'};
+        return {view:'dock',title:obj.title,text:'A balsa está pronta. Uma pessoa pode confirmar o embarque e concluir a rodada para a equipe.'};
       }
       if(room.solved.has(obj.id)) return {view:'clue',title:obj.title,text:puzzle.success};
-      if(obj.challenge===1&&!room.solved.has('beacon')) return {view:'clue',title:obj.title,text:'A balsa só recebe carga depois que o farol confirma a partida.'};
+      if(obj.challenge===1&&!room.solved.has('beacon')) return {view:'clue',title:obj.title,text:'Primeiro, resolva o código no Painel do farol. Depois, volte aqui para escolher as duas caixas.'};
       const missing=puzzle.needs.filter(id=>!room.read.has(id)).map(id=>objects.find(o=>o.id===id).title);
       return {view:'puzzle',id:obj.id,title:puzzle.title,text:puzzle.prompt,options:puzzle.options,count:puzzle.count,
-        ordered:puzzle.ordered,missing};
+        ordered:puzzle.ordered,needs:puzzle.needs,missing};
     }
     if(body.action==='board'&&obj.id==='dock'){
       if(room.solved.size!==puzzles.length) throw fail('Concluam os desafios antes de embarcar.',409);
@@ -145,9 +145,9 @@ export function createEvent(code,count,publish,now=Date.now){
       return {message:puzzle.hints[index]};
     }
     if(body.action==='solve'){
+      if(!puzzle.needs.every(id=>room.read.has(id)))return {message:'Leiam as pistas que faltam antes de confirmar.'};
       const message=validate(puzzle,body.choices);
-      if(message) return {message};
-      if(!puzzle.needs.every(id=>room.read.has(id))) return {message:'A equipe precisa registrar todas as pistas do desafio no diário.'};
+      if(message)return {message};
       room.solved.add(obj.id);room.lastScoreAt=now();room.notice=puzzle.success;
       return {solved:true,message:puzzle.success};
     }

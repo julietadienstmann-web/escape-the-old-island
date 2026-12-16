@@ -1,9 +1,9 @@
 export const clues = {
-  notice:'A balsa parte em 20 minutos. Primeiro reativem o farol. Depois preparem uma carga de dois volumes para atravessar até o Poppers 2.0. Há pistas separadas pelo mapa. Ao lerem uma, ela fica disponível para todo o grupo no diário de bordo.',
+  notice:'A balsa parte em 20 minutos. Primeiro reativem o farol. Depois preparem uma carga de dois volumes para atravessar até o Poppers 2.0. Procurem as pistas nos Pontos do mapa. Quando alguém ler uma pista, ela aparece no Diário de bordo de toda a equipe.',
   log:'No código do painel, o símbolo Bússola aparece antes do símbolo Onda.',
   lookout:'No código do painel, o símbolo Lua vem logo depois do símbolo Onda, sem outro símbolo entre os dois.',
   radio:'No painel, o símbolo Farol ocupa a quarta e última posição do código.',
-  manifest:'Transportem exatamente um registro e uma ferramenta. As duas caixas juntas podem pesar até 6 unidades. Apenas volumes com a inspeção vigente podem embarcar.',
+  manifest:'Levem duas caixas: uma de registro e uma de ferramenta. Somem o peso das duas. O total pode ser de até 6 unidades. As duas também precisam estar com a inspeção em dia.',
   inspection:'Caderno, Rádio e Bateria estão com a inspeção em dia. A inspeção do Atlas venceu na última virada de maré.'
 };
 
@@ -17,8 +17,8 @@ export const puzzles = [
   },
   {
     id:'cargo', title:'Preparem o embarque', prompt:'Escolha duas caixas. O manifesto indica os tipos e o peso permitidos. O posto de inspeção informa quais caixas estão autorizadas.',
-    options:[['atlas','Atlas · registro · 4','▤'],['logbook','Caderno · registro · 4','▧'],
-      ['radio','Rádio · ferramenta · 2','▣'],['battery','Bateria · ferramenta · 3','▰']],
+    options:[['atlas','Atlas · registro · 4 un.','▤'],['logbook','Caderno · registro · 4 un.','▧'],
+      ['radio','Rádio · ferramenta · 2 un.','▣'],['battery','Bateria · ferramenta · 3 un.','▰']],
     count:2, needs:['manifest','inspection'], answer:['logbook','radio'], ordered:false,
     hints:['Escolha uma caixa de registro e uma de ferramenta. Elimine as que estão com a inspeção vencida e some os pesos das duas caixas escolhidas. O total pode ser de até 6 unidades.', 'Escolha o Caderno (4 unidades) e o Rádio (2 unidades). O Atlas está com a inspeção vencida, e a Bateria passaria do limite de peso se fosse junto com o Caderno.'],
     success:'Os dois volumes foram aceitos. Reúnam-se no cais e embarquem.'
