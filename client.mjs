@@ -389,14 +389,20 @@ function selectedRanking(){
 }
 function renderRanking(){
   const rounds=eventView.rounds??[];
-  const select=$('ranking-round');
-  $('ranking-round-label').hidden=rounds.length<2;
-  select.replaceChildren(...[...rounds].reverse().map(round=>{
-    const option=node('option','Rodada '+round.number);
-    option.value=round.number;
-    return option;
-  }));
-  select.value=String(rankingRound??eventView.round??1);
+  const controls=$('ranking-rounds');
+  const current=rankingRound??eventView.round??1;
+  controls.hidden=rounds.length<2;
+  if(controls.children.length!==rounds.length){
+    controls.replaceChildren(...[...rounds].reverse().map(round=>{
+      const select=button('Rodada '+round.number,()=>{
+        rankingRound=round.number;
+        renderRanking();
+      },'quiet');
+      select.dataset.round=round.number;
+      return select;
+    }));
+  }
+  for(const option of controls.children)option.setAttribute('aria-pressed',String(Number(option.dataset.round)===current));
   const ranking=selectedRanking();
   $('scores-copy').hidden=!ranking.length;
   $('no-ranking').hidden=ranking.length>0;
@@ -423,10 +429,6 @@ function renderRanking(){
     return tr;
   }));
 }
-$('ranking-round').onchange=()=>{
-  rankingRound=Number($('ranking-round').value);
-  renderRanking();
-};
 async function refreshEvent(sequence){
   const id=eventCode;
   if(!id)return;
@@ -447,7 +449,7 @@ function openEvent(code,seed){
   $('event-title').textContent=seed?.organizer?'Painel da organização':'Ranking do evento';
   $('event-status').textContent='Carregando ranking…';
   $('event-feedback').textContent='';
-  $('event-start').hidden=true;$('extend-event').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('finished-games').hidden=true;$('ranking-round-label').hidden=true;$('scores-copy').hidden=true;
+  $('event-start').hidden=true;$('extend-event').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('finished-games').hidden=true;$('ranking-rounds').hidden=true;$('ranking-rounds').replaceChildren();$('scores-copy').hidden=true;
   $('event-ranking').replaceChildren();$('no-ranking').hidden=true;
   if(seed)board(seed);
   else refreshEvent(sequence);
