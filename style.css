@@ -156,7 +156,7 @@ html{scrollbar-gutter:stable}
 
 @media(max-width:780px){
   .top{height:55px}
-  .lobby{height:clamp(420px,calc(100dvh - 72px),680px);grid-template-columns:1fr;
+  .lobby{height:clamp(500px,calc(100dvh - 72px),680px);grid-template-columns:1fr;
     grid-template-rows:clamp(100px,21dvh,160px) minmax(0,1fr)}
   .cover{min-height:0}
   .cover img{object-position:50% 62%}
@@ -184,3 +184,15 @@ html{scrollbar-gutter:stable}
 .signal-slots span,.signal-slots strong{display:block}
 .signal-slots span{font-size:.72rem;color:var(--muted)}
 .signal-slots strong{font-size:.86rem;color:var(--sand)}
+
+.lobby[data-entry=profile] .lobby-intro{display:none}
+.lobby[data-entry=profile] .welcome{display:grid;grid-template-rows:minmax(0,1fr);align-items:center;overflow:visible}
+.lobby[data-entry=profile] .entry-stage{overflow:visible;scrollbar-gutter:auto;padding-bottom:0}
+#guest-join>h3{margin-bottom:.35rem;overflow-wrap:anywhere}
+#guest-join .avatar-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+#guest-join .avatar-choice{min-width:0;line-height:1.2;overflow-wrap:anywhere;padding:.3rem .1rem}
+#guest-join>.row{flex-wrap:wrap;margin-top:.55rem}
+@media(max-width:390px){
+  #guest-join .profile{padding:.45rem}
+  #guest-join .avatar-choice{font-size:.63rem}
+}

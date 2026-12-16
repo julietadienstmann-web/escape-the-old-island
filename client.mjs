@@ -43,14 +43,17 @@ canOrganize().then(allowed=>{
 if(invitedRoom&&invitedEvent)entry('group','Sala '+invitedRoom);
 function entry(next,title=''){
   mode=next;
+  const choosingAvatar=next==='solo'||next==='group';
+  $('lobby').dataset.entry=choosingAvatar?'profile':next;
   $('player-entry').hidden=next!=='home';
   $('room-entry').hidden=next!=='code';
   $('organizer-tools').hidden=next!=='organizer';
   document.querySelector('.entry-stage').scrollTop=0;
-  $('guest-join').hidden=!['solo','group'].includes(next);
+  $('guest-join').hidden=!choosingAvatar;
   $('invited-room').textContent=title;
   $('join').textContent=next==='solo'?'Iniciar partida':'Entrar na equipe';
   $('lobby-error').textContent='';
+  if(choosingAvatar)$('avatar-picker').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
 }
 $('enter-game').onclick=()=>{entry('code');$('room-entry-code').focus({preventScroll:true});};
 $('play-solo').onclick=()=>entry('solo','Partida individual');
