@@ -149,8 +149,8 @@ function avatar(g,p,t,active){
     fill(g,'#ecc198',x-3,y-13,6,6);
   }
   g.font='bold 11px monospace';g.textAlign='center';
-  const label=p.name.slice(0,16)+(active?' · você':'');
-  if(!label)return;
+  if(!p.name)return;
+  const label=active?'Você':p.name.slice(0,16);
   const w=g.measureText(label).width;
   fill(g,'#102529',x-w/2-4,y-47,w+8,13);
   fill(g,p.color,x-w/2-4,y-47,2,13);

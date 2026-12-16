@@ -1,5 +1,5 @@
 import { TILE, distance, objects, walkable } from './world.mjs';
-import { drawCover, drawMap } from './art.mjs?v=4';
+import { drawCover, drawMap } from './art.mjs?v=5';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=4';
 
 const $=id=>document.getElementById(id);
@@ -397,6 +397,7 @@ function frame(t){
     const left=state.deadline?Math.max(0,Math.ceil((state.deadline-Date.now()+skew)/1000)):1200;
     $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
   }else if(state.phase==='expired')$('clock').textContent='0:00';
-  drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,state.notebook.map(clue=>clue.id));
+  const avatars=state.solo?state.players.map(player=>({...player,name:''})):state.players;
+  drawMap(g,avatars,state.you,near,reduced?0:t,state.solved,state.notebook.map(clue=>clue.id));
 }
 requestAnimationFrame(frame);
