@@ -170,6 +170,6 @@ html{scrollbar-gutter:stable}
 }
 
 @media(min-width:781px){
-  #map{width:min(100%,max(320px,calc((100dvh - 317px) * 1.44)));margin-inline:auto}
+  #map{width:min(100%,max(320px,calc((100dvh - 388px) * 1.44)));margin-inline:auto}
 }
 .landmarks{top:auto;bottom:100%;box-shadow:0 0 16px #08171b99}
