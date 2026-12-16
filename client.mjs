@@ -129,6 +129,7 @@ function receive(next){
     stopEvent();
     $('game').hidden=false;
     goal=null;keyHeld=null;near=null;pendingBrief=null;
+    showPoint();
     if(dialog.open)dialog.close();
     canvas.focus({preventScroll:true});
   }
@@ -146,7 +147,6 @@ function receive(next){
     $('objective').textContent=next.phase==='waiting'?'Aguardando a equipe':
       next.phase==='won'?'Chegada ao Poppers 2.0':next.phase==='expired'||next.phase==='left'?'Fim do turno':
       next.solved.length===0?'Reativem o farol':next.solved.length===1?'Preparem a carga':'Reúnam-se no cais';
-    for(const control of $('landmarks').children)control.disabled=next.phase!=='active'&&!next.admin;
     if(extraMinutes>0)message('A organização adicionou '+formatMinutes(extraMinutes)+' à rodada.');
     else if(!goal)message(transferred?'A organização moveu você para '+next.teamName+'.':next.notice);
     $('start').hidden=!(next.host&&next.phase==='waiting');
@@ -210,6 +210,7 @@ function showGame(joined){
   rendered='';
   stopEvent();$('lobby').hidden=true;$('game').hidden=false;
   pendingBrief=null;welcomeSeen=false;introStarted=false;
+  showPoint();
   canvas.focus({preventScroll:true});receive(joined);listen();
 }
 $('join').onclick=join;
@@ -554,7 +555,7 @@ function listSteps(items){
 function showControls(initial=false){
   const body=listSteps([
     'Para andar, use as setas do teclado ou as teclas W, A, S e D. Você também pode usar as setas abaixo do mapa ou clicar no chão da ilha.',
-    'Para ir direto a um local, clique nele em Pontos do mapa. A pista ou o desafio abre quando você chega.',
+    'Clique em um ponto do mapa para ver o que fazer lá. Durante a rodada, o avatar caminha até o local e abre a pista ou o desafio ao chegar.',
     'Se chegar por conta própria, aperte X ou clique no aviso sobre o mapa. Comece pelo Aviso de embarque.',
     'As pistas lidas por qualquer pessoa da equipe ficam no Diário de bordo.'
   ]);
@@ -714,15 +715,26 @@ function route(start,target){
   }
   return null;
 }
+function showPoint(object){
+  const detail=$('landmark-detail');
+  for(const control of $('landmarks').children){
+    control.setAttribute('aria-expanded',String(control.dataset.point===object?.id));
+  }
+  if(!object){detail.replaceChildren();return;}
+  detail.replaceChildren(node('strong',object.label??object.title),node('span',object.purpose));
+}
 function visit(object){
+  showPoint(object);
   if(openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
-  message(object.purpose);
+  message('Indo até '+(object.label??object.title)+'.');
   goal={x:object.x,y:object.y,radius:2,object};
   canvas.focus({preventScroll:true});
 }
 $('landmarks').replaceChildren(...objects.map(object=>{
   const control=button(object.label??object.title,()=>visit(object),'quiet');
-  control.title=object.purpose;
+  control.dataset.point=object.id;
+  control.setAttribute('aria-expanded','false');
+  control.setAttribute('aria-controls','landmark-detail');
   return control;
 }));
 canvas.onclick=event=>{
