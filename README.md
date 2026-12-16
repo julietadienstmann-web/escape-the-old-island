@@ -2,7 +2,7 @@
 
 Escape room cooperativo de navegador. O painel cria ilhas independentes com até cinco jogadores por ilha. A opção **Adicionar sala** gera mais códigos antes ou durante a rodada. As salas incluídas depois da largada usam o tempo restante do mesmo evento. Para 30 pessoas, use seis ilhas. Todos veem o mesmo mapa da sua equipe, com um avatar por navegador.
 
-1. Abra o arquivo reservado da organização. No painel, escolha seis salas e clique em **Criar evento**.
+1. Abra o arquivo reservado da organização. No painel, escolha seis salas e clique em **Criar salas**.
 2. Mantenha a aba do painel aberta. Copie os códigos das salas e distribua um por equipe. A pessoa abre a página pública, escolhe **Entrar no jogo**, digita o código, confirma o nome da equipe, escolhe avatar e apelido e entra.
 3. O painel mostra quem entrou, a ocupação de cada sala e o estado da rodada. Quando os grupos estiverem prontos, clique em **Iniciar todas as salas**. A rodada dura até 20 minutos.
 4. Use **Entrar como Admin** para acompanhar uma sala, mesmo com cinco jogadores. O seu avatar está identificado como **ADMIN**. Você pode caminhar e ler pistas sem interferir no diário nem na pontuação. **Voltar ao painel** encerra a visita.

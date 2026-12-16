@@ -1,6 +1,6 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs';
-import { drawCover, drawMap } from './art.mjs?v=7';
+import { drawMap } from './art.mjs?v=7';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=9';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -30,22 +30,28 @@ const briefings=[
     first:'Seguir até a balsa'
   }
 ];
-drawCover($('cover'));
 const query=new URL(location.href).searchParams;
 let invitedRoom=query.get('ilha'), invitedEvent=query.get('evento');
 let mode='home', welcomeSeen=false;
-canOrganize().then(allowed=>{$('organizer-tools').hidden=!allowed;});
+canOrganize().then(allowed=>{
+  if(allowed)entry('organizer');
+  else if(query.has('organizar')){
+    $('lobby-error').textContent='Para criar salas, abra o arquivo de acesso reservado e clique em Abrir painel da organização.';
+  }
+});
 if(invitedRoom&&invitedEvent)entry('group','Sala '+invitedRoom);
 function entry(next,title=''){
   mode=next;
   $('player-entry').hidden=next!=='home';
   $('room-entry').hidden=next!=='code';
+  $('organizer-tools').hidden=next!=='organizer';
+  document.querySelector('.entry-stage').scrollTop=0;
   $('guest-join').hidden=!['solo','group'].includes(next);
   $('invited-room').textContent=title;
   $('join').textContent=next==='solo'?'Iniciar partida':'Entrar na equipe';
   $('lobby-error').textContent='';
 }
-$('enter-game').onclick=()=>{entry('code');$('room-entry-code').focus();};
+$('enter-game').onclick=()=>{entry('code');$('room-entry-code').focus({preventScroll:true});};
 $('play-solo').onclick=()=>entry('solo','Partida individual');
 $('cancel-entry').onclick=$('cancel-profile').onclick=()=>entry('home');
 $('room-entry').onsubmit=async event=>{
@@ -401,6 +407,7 @@ function show(label,title,copy,body,returnText='Voltar ao mapa',returnStyle='qui
   if(body)section.append(body);
   section.append(button(returnText,typeof next==='function'?next:()=>dialog.close(),returnStyle));
   if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;
   keyHeld=null;goal=null;
 }
 function listSteps(items){

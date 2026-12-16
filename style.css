@@ -6,7 +6,6 @@ main,.top{max-width:1320px;margin:auto;padding-inline:clamp(12px,3vw,42px)}
 .top{height:70px;display:flex;justify-content:space-between;align-items:center;gap:1rem}
 .brand,.kicker{font:750 .78rem var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--mint)}
 .brand{color:var(--sand);display:flex;align-items:center;gap:.6rem}
-.brand i{display:inline-block;background:var(--sand);width:12px;height:12px;box-shadow:4px 4px #9b744c}
 h1,h2,h3,p{margin:0}
 p{margin:.55rem 0}
 h1{font:900 clamp(3.3rem,7.6vw,7rem)/.88 var(--mono);letter-spacing:-.10em;color:var(--sand);text-shadow:4px 5px #5a493b;margin:.8rem 0 1.1rem}
@@ -24,12 +23,8 @@ input{background:#0f2023;border:1px solid #678388;padding:.58rem .65rem;border-r
 label{display:block;font-size:.85rem;color:var(--muted);margin:.65rem 0 .25rem}
 .primary{color:#201d15;background:var(--sand);border-color:var(--sand)}
 .primary:hover{background:#ffe4a9}
-.lobby{display:grid;grid-template-columns:1.15fr 1fr;min-height:568px;border:1px solid var(--border);background:var(--surface);margin-bottom:2rem;box-shadow:0 24px 80px #08171b99}
-.cover{position:relative;min-height:300px;overflow:hidden;background:#2b7880}
-.cover canvas{position:absolute;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
-.welcome{padding:clamp(20px,4vw,56px)}
-.welcome>p{max-width:44ch;margin:.75rem 0 1rem}
-.welcome>.primary{margin-top:.6rem;width:100%}
+.lobby{display:grid;border:1px solid var(--border);background:var(--surface);margin-bottom:2rem;box-shadow:0 24px 80px #08171b99}
+.cover{position:relative;overflow:hidden;background:#2b7880}
 .join{margin-top:1rem;border-top:1px solid var(--border);padding-top:.55rem}
 .row{display:flex;align-items:center;gap:.45rem}
 .row input{min-width:0}
@@ -59,7 +54,7 @@ dialog h2{margin:.35rem 0 .7rem}
 dialog .row{flex-wrap:wrap;margin-top:.65rem}
 .choices button[aria-pressed=true]{background:var(--mint);color:#142c26}
 .selection{font:800 .95rem var(--mono);color:var(--sand);min-height:1.5em}
-@media(max-width:780px){.lobby,.game-grid{grid-template-columns:1fr}.cover{min-height:225px}.controls{align-items:flex-start;flex-direction:column}.sidebar{grid-template-columns:1fr 1fr}.panel{min-width:0}.room-row{flex-wrap:wrap}}
+@media(max-width:780px){.game-grid{grid-template-columns:1fr}.controls{align-items:flex-start;flex-direction:column}.sidebar{grid-template-columns:1fr 1fr}.panel{min-width:0}.room-row{flex-wrap:wrap}}
 @media(max-width:420px){.sidebar{grid-template-columns:1fr}.callout{font-size:.78rem}}
 
 .event{max-width:900px;margin:auto;padding-bottom:1.5rem}
@@ -76,8 +71,6 @@ th{font-size:.82rem;color:var(--muted)}
 .invite-card{display:grid;gap:.35rem;background:#14262b;padding:.5rem;border:1px solid var(--border)}
 .invite-card a{color:var(--mint);font-weight:720}
 .invite-card button{font-size:.8rem}
-
-#play-solo{margin-top:.35rem}
 
 .landmark-panel{margin-top:.65rem;padding:.55rem .7rem;border:1px solid var(--border);background:var(--surface)}
 .landmark-panel summary{cursor:pointer;color:var(--mint);font-weight:700}
@@ -102,8 +95,76 @@ th{font-size:.82rem;color:var(--muted)}
 
 #player-entry,#guest-join>.row,#room-entry>.row{margin-top:1rem}#room-entry-code{max-width:17rem;text-transform:uppercase}.invite-code{font-size:1.05rem;letter-spacing:.07em;color:var(--text,#fff)}
 
-.poppers-logo{display:block;width:clamp(112px,24vw,170px);height:auto;margin-bottom:.9rem}
 .roster-manage{margin-left:auto}
 .invite-card .crew-item>span:nth-child(2){overflow-wrap:anywhere}
 #move-destination{max-width:100%;background:#0f2023;color:var(--text);border:1px solid #678388;font:inherit;padding:.45rem}
 .remove-player{color:#ffccbb;border-color:#be8b7e}
+
+html{scrollbar-gutter:stable}
+.top .brand img{width:42px;height:33px;object-fit:contain;flex:none}
+.lobby{
+  height:clamp(510px,calc(100dvh - 96px),680px);
+  grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  min-height:0;
+}
+.cover{min-height:0}
+.cover img{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 54%}
+.welcome{
+  display:grid;grid-template-rows:auto minmax(0,1fr);align-content:start;
+  min-width:0;min-height:0;padding:clamp(16px,3vw,40px);container-type:inline-size;
+}
+.lobby-intro h1{font-size:clamp(1.7rem,12cqi,5.05rem);line-height:.94;letter-spacing:-.065em;margin:.55rem 0 .7rem}
+.lobby-intro h2{font-size:clamp(1.08rem,6cqi,1.65rem)}
+.lobby-intro p{max-width:48ch;font-size:.94rem;margin:.5rem 0 .65rem}
+.poppers-logo{display:block;width:clamp(65px,20cqi,115px);height:auto;margin-bottom:.4rem}
+.entry-stage{
+  min-height:0;overflow:auto;scrollbar-gutter:stable;overscroll-behavior-y:contain;
+  padding:.2rem .45rem .7rem .25rem;margin-inline-start:-.25rem;
+}
+.entry-stage .join{margin-top:0}
+#player-entry,#play-solo{margin-top:0}
+#player-entry{flex-wrap:wrap}
+#lobby-error:empty{display:none}
+.event{
+  height:clamp(390px,calc(100dvh - 87px),850px);
+  display:grid;grid-template-rows:auto 3.3rem auto minmax(0,1fr) 2.3rem;
+}
+.event-content{min-height:0;overflow:auto;scrollbar-gutter:stable}
+#event-status,#event-feedback{overflow:auto;min-height:0}
+.event-actions{min-height:3rem}
+.event-rooms{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
+.invite-card{grid-template-rows:2.5rem 1.65rem 1.25rem 11rem auto auto}
+.invite-card>strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.invite-card .crew{min-height:0;overflow:auto;scrollbar-gutter:stable}
+.invite-card .crew-item:not(:last-child){margin-bottom:.18rem}
+.table-wrap{min-height:7rem;max-height:15rem}
+#panel{height:min(510px,86dvh);scrollbar-gutter:stable}
+#game .summary{height:5rem}
+#objective{overflow-wrap:anywhere}
+#game-status{height:2.9rem;overflow:auto}
+.game-grid>div:first-child{min-width:0}
+.game-grid .sidebar{height:clamp(300px,calc(100dvh - 180px),680px);overflow:auto;min-width:0;scrollbar-gutter:stable;align-content:start}
+.sidebar #room-code{font-size:1rem;overflow-wrap:anywhere}
+.sidebar #crew{height:8.75rem;overflow:auto;scrollbar-gutter:stable}
+.room-row{flex-wrap:wrap;align-content:start;min-height:3.7rem}
+#copy-status{display:block;height:1.25rem;overflow:auto}
+.notebook-area{height:9rem;overflow:auto;scrollbar-gutter:stable}
+.landmark-panel{position:relative;height:2.72rem}
+.landmarks{position:absolute;z-index:1;top:100%;left:0;right:0;max-height:min(230px,30dvh);overflow:auto;
+  padding:.55rem;margin:0;background:var(--surface);border:1px solid var(--border)}
+
+@media(max-width:780px){
+  .top{height:55px}
+  .lobby{height:clamp(420px,calc(100dvh - 72px),680px);grid-template-columns:1fr;
+    grid-template-rows:clamp(100px,21dvh,160px) minmax(0,1fr)}
+  .cover{min-height:0}
+  .cover img{object-position:50% 62%}
+  .welcome{padding:14px;display:block;overflow:auto;scrollbar-gutter:stable}
+  .entry-stage{overflow:visible}
+  .lobby-intro h1{font-size:clamp(1.7rem,9cqi,2.7rem);margin:.35rem 0 .55rem}
+  .lobby-intro h2{font-size:clamp(1rem,5cqi,1.45rem)}
+  .poppers-logo{width:70px;float:right;margin-left:.65rem}
+  .event{height:clamp(420px,calc(100dvh - 70px),850px);grid-template-rows:auto 4.25rem auto minmax(0,1fr) 2.65rem}
+  .game-grid .sidebar{height:395px}
+}

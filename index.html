@@ -6,17 +6,18 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=9">
-<header class="top"><span class="brand"><i></i> POPPERS 2.0</span><span id="connection" role="status"></span></header>
+<link rel="stylesheet" href="./style.css?v=10">
+<header class="top"><span class="brand"><img src="./poppers2.png" width="854" height="660" alt="">POPPERS 2.0</span><span id="connection" role="status"></span></header>
 <main>
 <section id="lobby" class="lobby">
-  <div class="cover"><canvas id="cover" width="340" height="400" role="img" aria-label="Ilha tropical, farol e balsa em pixel art"></canvas></div>
+  <div class="cover"><img src="./capa-ilha.jpg" width="680" height="800" alt="Ilha tropical com farol e trilhas em pixel art"></div>
   <div class="welcome">
-    <img class="poppers-logo" src="./poppers2.png" width="854" height="660" alt="Poppers, com um foguete">
+    <div class="lobby-intro"><img class="poppers-logo" src="./poppers2.png" width="854" height="660" alt="Poppers, com um foguete">
     <div class="kicker">Escape room cooperativo</div>
     <h1>Escape The<br>Old Island</h1>
     <h2>Rumo ao Poppers 2.0</h2>
-    <p>A última balsa precisa do sinal do farol e de uma carga aprovada. Reúnam sua equipe e preparem a travessia em até 20 minutos.</p>
+    <p>A última balsa precisa do sinal do farol e de uma carga aprovada. Reúnam sua equipe e preparem a travessia em até 20 minutos.</p></div>
+    <div class="entry-stage">
     <div id="player-entry" class="row">
       <button id="enter-game" class="primary">Entrar no jogo</button>
       <button id="play-solo">Jogar sozinho</button>
@@ -38,11 +39,13 @@
       <div class="row"><button id="join" class="primary">Entrar na equipe</button><button id="cancel-profile">Voltar</button></div>
     </div>
     <div id="organizer-tools" class="join" hidden>
+      <h3>Organização do evento</h3>
       <label for="team-count">Quantidade de salas (até 5 pessoas por sala)</label>
-      <div class="row"><input id="team-count" type="number" min="1" step="1" value="6"><button id="create-event" class="primary">Criar evento</button></div>
+      <div class="row"><input id="team-count" type="number" min="1" step="1" value="6"><button id="create-event" class="primary">Criar salas</button></div>
       <p class="status">Distribua o código de cada sala após criar o evento. Mantenha o painel aberto durante a rodada.</p>
     </div>
     <p id="lobby-error" class="status" role="status"></p>
+    </div>
   </div>
 </section>
 <section id="event" class="event" hidden>
@@ -54,6 +57,7 @@
     <button id="ranking-copy">Copiar link do ranking</button>
     <button id="scores-copy" hidden>Copiar resultados</button>
   </div>
+  <div class="event-content">
   <section id="team-invites" class="panel" hidden><h3>Salas e participantes</h3><div id="event-rooms" class="event-rooms"></div></section>
   <section class="panel">
     <h3>Ranking por equipe</h3>
@@ -61,6 +65,7 @@
     <div class="table-wrap"><table><thead><tr><th scope="col">Posição</th><th scope="col">Equipe</th><th scope="col">Pontos</th><th scope="col">Tempo</th><th scope="col">Situação</th></tr></thead><tbody id="event-ranking"></tbody></table></div>
     <p id="no-ranking" class="status">O ranking aparece quando uma equipe entra.</p>
   </section>
+  </div>
   <p id="event-feedback" class="status" role="status"></p>
 </section>
 <section id="game" hidden>
@@ -74,7 +79,7 @@
     </div>
     <aside class="sidebar">
       <section class="panel"><div class="kicker" id="room-kind">Sala online</div><div class="room-row"><strong id="room-code"></strong><button id="invite">Copiar código</button></div><small id="copy-status" role="status"></small><ul id="crew" class="crew"></ul><button id="edit-team" class="quiet" hidden>Editar nome da equipe</button><button id="start" class="primary" hidden>Começar partida</button></section>
-      <section class="panel"><h3>Diário de bordo</h3><p id="empty">As pistas lidas pela equipe serão registradas aqui.</p><div id="notebook"></div></section>
+      <section class="panel"><h3>Diário de bordo</h3><div class="notebook-area"><p id="empty">As pistas lidas pela equipe serão registradas aqui.</p><div id="notebook"></div></div></section>
       <p id="room-points" class="kicker"></p>
       <button id="controls-help" class="quiet">Como jogar</button>
       <button id="briefing-help" class="quiet" hidden>Ver a missão atual</button>
@@ -87,5 +92,5 @@
 </main>
 <dialog id="panel" aria-labelledby="dialog-title"><section id="panel-content"></section></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=9"></script>
+<script type="module" src="./client.mjs?v=10"></script>
 </html>
