@@ -154,7 +154,7 @@ export function createEvent(code,count,publish,now=Date.now){
       }
       if(obj.id==='dock'){
         if(room.solved.size<2) return {view:'clue',title:obj.title,text:room.solved.has('beacon')?'As luzes já estão acesas. Falta aprovar as duas caixas no galpão.':'Para embarcar, acenda o farol e aprove duas caixas no galpão.'};
-        return {view:'dock',title:obj.title,text:'Vocês resolveram os enigmas e já podem deixar a Ilha Antiga. Chamem quem ainda está a caminho. Quando todos estiverem a bordo, uma pessoa pode confirmar a partida.'};
+        return {view:'dock',title:obj.title,text:'Vocês resolveram os enigmas e podem deixar a Ilha Antiga! Chamem quem está a caminho. Cada pessoa precisa subir na balsa. Quando todos estiverem a bordo, uma pessoa pode confirmar a partida.'};
       }
       if(room.solved.has(obj.id)) return {view:'clue',title:obj.title,text:puzzle.success};
       if(obj.challenge===1&&!room.solved.has('beacon')) return {view:'clue',title:obj.title,text:'Primeiro, resolva o código no Painel do farol. Depois, volte aqui para escolher as duas caixas.'};
@@ -171,8 +171,9 @@ export function createEvent(code,count,publish,now=Date.now){
       const aboard=[...room.members.values()].filter(player=>player.online);
       const missing=aboard.filter(player=>!player.boarded);
       if(missing.length){
-        const names=missing.map(player=>player.name).join(', ');
-        throw fail(missing.length===1?'Falta subir na balsa: '+names+'.':'Ainda faltam subir na balsa: '+names+'.');
+        if(missing.length===1&&missing[0]===p)throw fail('Suba na balsa antes de partir.');
+        const names=new Intl.ListFormat('pt-BR').format(missing.map(player=>player.name));
+        throw fail(names+(missing.length===1?' ainda precisa subir na balsa.':' ainda precisam subir na balsa.'));
       }
       room.passengers=aboard.map(player=>({slot:player.slot,name:player.name,avatar:player.avatar,color:player.color}));
       room.phase='won';room.ended=now();room.lastScoreAt=room.ended;room.notice='A equipe chegou ao Poppers 2.0.';

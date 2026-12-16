@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=39';
 import { drawMap } from './art.mjs?v=39';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=39';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=41';
 import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=40';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -201,6 +201,7 @@ function receive(next){
         }
         if(next.phase==='won'&&!reduced&&!$('game').hidden){
           departureAt=performance.now();
+          $('room-actions').inert=true;
           goal=null;keyHeld=null;
           if(dialog.open)dialog.close();
           message('A balsa está partindo rumo ao Poppers 2.0!');
@@ -257,6 +258,7 @@ $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 function closeGame(){
   departureAt=null;
+  $('room-actions').inert=false;
   endOpening();
   stopMusic();
   stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
@@ -585,7 +587,7 @@ function show(label,title,copy,body,returnText='Voltar ao mapa',returnStyle='qui
   section.append(proceed);
   if(!dialog.open)dialog.showModal();
   proceed.focus({preventScroll:true});
-  dialog.scrollTop=0;
+  section.scrollTop=0;
   keyHeld=null;goal=null;
 }
 function listSteps(items){
@@ -595,23 +597,26 @@ function listSteps(items){
 }
 function showControls(initial=false){
   const body=listSteps([
-    'Para andar, use as setas do teclado ou as teclas W, A, S e D. Você também pode usar as setas abaixo do mapa ou clicar no chão da ilha.',
-    'Em Pontos do mapa, clique em um lugar para ver o que fazer. Escolha Ir até o local para o avatar caminhar até lá e abrir a pista ao chegar.',
-    'Se chegar por conta própria, aperte X ou clique no aviso sobre o mapa. Comece pelo Aviso de embarque.',
-    'Quando alguém da equipe lê uma pista, todos podem consultá-la em Pistas deste desafio, dentro do enigma.'
+    'Use as setas do teclado, WASD ou as setas abaixo do mapa. Também dá para clicar no chão para andar.',
+    'Em Pontos do mapa, escolha um lugar. Use Ir até o local para caminhar até a pista. Para chegar à balsa, caminhe com os controles do mapa.',
+    'Perto de um objeto, aperte X ou clique no aviso sobre o mapa. O Aviso de embarque é um bom primeiro passo.',
+    'Abra Pistas deste desafio no painel do enigma para reler o que a equipe já encontrou.'
   ]);
   show('Guia da ilha','Como jogar','Use Missão atual para ver qual é o próximo objetivo.',body,
     initial?'Explorar a ilha':'Voltar ao mapa',initial?'primary':'quiet');
 }
 function showWelcome(){
-  const mission=node('p','A última balsa sai em 20 minutos. Reativem o farol, usem as pistas para escolher as duas caixas e cheguem ao cais antes da partida.');
+  const mission=node('p','Acendam o farol, aprovem duas caixas e embarquem na balsa antes de o tempo acabar.');
   show('Rumo ao Poppers 2.0','Boas-vindas à ilha',
     'Nesta ilha ficaram registros e ferramentas do jeito como trabalhamos até aqui. A balsa só tem espaço para duas caixas. O que faz sentido levar para o Poppers 2.0?',
     mission,'Como jogar','primary',()=>showControls(true));
 }
 function showBriefing(step){
   const phase=briefings[step];
-  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(phase.steps),phase.first,'primary');
+  const steps=step===2&&state.solo
+    ?['Caminhe com as setas ou WASD até a Balsa, no cais à direita do mapa.','Suba na balsa e clique em Partir em viagem.']
+    :phase.steps;
+  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(steps),phase.first,'primary');
 }
 function openPendingBrief(){
   if(openingAt!==null||pendingBrief===null||dialog.open||!state||state.phase!=='active'||$('game').hidden)return;
@@ -694,6 +699,8 @@ function updateBoatControls(){
   if(counter.textContent!==count)counter.textContent=count;
   $('board-boat').hidden=Boolean(you?.boarded);
   $('leave-boat').hidden=!you?.boarded;
+  $('depart-boat').classList.toggle('primary',Boolean(you?.boarded));
+  $('depart-boat').classList.toggle('quiet',!you?.boarded);
 }
 function boardingControls(dock){
   const body=node('div');body.id='dock-boarding';
@@ -704,7 +711,7 @@ function boardingControls(dock){
   const actions=[
     ['board','board-boat','Subir na balsa','primary'],
     ['disembark','leave-boat','Descer da balsa','quiet'],
-    ['depart','depart-boat','Partir em viagem','primary']
+    ['depart','depart-boat','Partir em viagem','quiet']
   ];
   for(const [operation,id,label,style] of actions){
     const control=button(label,async()=>{
@@ -728,7 +735,7 @@ async function inspect(target=near){
   const room=state.code;
   try{
     const view=await action('inspect',{object:target.id});
-    if(state?.code!==room||(state.phase!=='active'&&!state.admin))return;
+    if(dialog.open||state?.code!==room||(state.phase!=='active'&&!state.admin))return;
     if(view.view==='puzzle'){showPuzzle(view);return;}
     const body=view.view==='dock'?boardingControls(target):null;
     const copy=view.view==='dock'&&state.solo
@@ -1037,7 +1044,9 @@ function frame(t){
     const departure=state.phase==='won'&&!reduced
       ?departureAt===null?1:Math.min(1,(t-departureAt)/2450):0;
     drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read,true,departure,state.passengers);
-    if(departureAt!==null&&departure>=1){departureAt=null;showReport();}
+    if(departureAt!==null&&departure>=1){
+      departureAt=null;$('room-actions').inert=false;showReport();
+    }
   }
   if(opening&&progress===1){
     endOpening();

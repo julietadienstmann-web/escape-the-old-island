@@ -46,7 +46,15 @@ label{display:block;font-size:.85rem;color:var(--muted);margin:.65rem 0 .25rem}
 .panel details{border-top:1px solid var(--border);padding:.5rem .1rem;font-size:.88rem}
 .panel summary{cursor:pointer}
 .quiet{background:transparent;color:var(--muted)}
-dialog{width:min(94vw,570px);max-height:91dvh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid #79928a;border-top:4px solid var(--sand);padding:clamp(16px,4vw,30px)}
+dialog{width:min(94vw,570px);height:min(540px,calc(100dvh - 28px));max-height:calc(100dvh - 28px);
+  overflow:hidden;background:var(--surface);color:var(--text);border:1px solid #79928a;border-top:4px solid var(--sand);padding:0}
+#panel-content{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:clamp(14px,3.1vw,25px);scrollbar-gutter:stable}
+#panel-content>.kicker,#dialog-title{padding-inline-end:5.1rem}
+#panel-content>button:last-child{margin-top:.62rem}
+#panel-content .status:empty{display:none}
+.dialog-tools{position:absolute;top:.63rem;right:1rem;display:flex;flex-direction:row-reverse;gap:.3rem;z-index:2}
+.dialog-tools button{width:34px;height:34px;padding:0;background:var(--surface)}
+.dialog-tools svg{width:18px;height:18px}
 dialog::backdrop{background:#061318bd}
 dialog h2{margin:.35rem 0 .7rem}
 dialog .row{flex-wrap:wrap;margin-top:.65rem}
@@ -133,7 +141,6 @@ html{scrollbar-gutter:stable}
 .invite-card .crew{min-height:0;overflow:auto;scrollbar-gutter:stable}
 .invite-card .crew-item:not(:last-child){margin-bottom:.18rem}
 .table-wrap{min-height:7rem}
-#panel{height:min(510px,86dvh);scrollbar-gutter:stable}
 #game .summary{height:5rem}
 #objective{overflow-wrap:anywhere}
 @media(max-width:780px){
@@ -160,7 +167,6 @@ html{scrollbar-gutter:stable}
 [data-music-toggle][aria-pressed=false] .sound-slash,
 [data-music-toggle][aria-pressed=true] .sound-waves{display:none}
 [data-music-toggle][aria-pressed=true]{background:transparent;color:var(--muted)}
-#panel>[data-music-toggle]{margin-top:.85rem}
 .signal-slots{list-style:none;padding:0;margin:.75rem 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem}
 .signal-slots li{padding:.35rem;background:#14262b;border:1px solid var(--border);overflow-wrap:anywhere}
 .signal-slots span{display:block;font-size:.72rem;color:var(--muted)}
@@ -238,9 +244,7 @@ html{scrollbar-gutter:stable}
 }
 
 .close-panel{
-  position:sticky;top:0;float:right;z-index:1;margin:0 0 .3rem .65rem;
-  display:grid;place-items:center;width:34px;height:34px;padding:0;
-  font:500 1.45rem/1 system-ui;background:var(--surface);
+  display:grid;place-items:center;font:500 1.45rem/1 system-ui;
 }
 #panel.opening-brief[open]{animation:opening-fade .52s ease-out both}
 #panel.opening-brief[open]::backdrop{animation:opening-fade .52s ease-out both}
@@ -329,3 +333,19 @@ html{scrollbar-gutter:stable}
   gap:.5rem;text-align:left;color:var(--text);border-color:#826944;padding:.38rem .55rem}
 .missing-clues button::after{content:"";width:.45rem;height:.45rem;flex:none;
   border-top:2px solid var(--sand);border-right:2px solid var(--sand);transform:rotate(45deg)}
+
+#dock-boarding .row{margin:.62rem 0 .25rem}
+#dock-boarding .status:not(:empty){color:#ffd38b}
+#dock-boarding #depart-boat.quiet{order:2}
+@media(max-width:550px){
+  .table-wrap table{min-width:0;table-layout:fixed}
+  .table-wrap th,.table-wrap td{padding:.32rem .18rem;font-size:.72rem;overflow-wrap:anywhere}
+  .table-wrap th:nth-child(1){width:14%}
+  .table-wrap th:nth-child(2){width:31%}
+  .table-wrap th:nth-child(3){width:15%}
+  .table-wrap th:nth-child(4){width:18%}
+  .table-wrap th:nth-child(5){width:22%}
+  .ranking-player{max-width:100%;white-space:normal;min-width:0}
+  .signal-slots{gap:.2rem}
+  .signal-slots li{padding:.22rem}
+}
