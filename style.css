@@ -338,6 +338,9 @@ html{scrollbar-gutter:stable}
 #dock-boarding .status:not(:empty){color:#ffd38b}
 #dock-boarding #depart-boat.quiet{order:2}
 @media(max-width:550px){
+  dialog{height:min(590px,calc(100dvh - 28px))}
+  .choices:not(.draggable-choices){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .choices button{min-width:0;padding:.43rem .37rem;text-align:left;font-size:.83rem}
   .table-wrap table{min-width:0;table-layout:fixed}
   .table-wrap th,.table-wrap td{padding:.32rem .18rem;font-size:.72rem;overflow-wrap:anywhere}
   .table-wrap th:nth-child(1){width:14%}

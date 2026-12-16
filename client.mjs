@@ -597,10 +597,10 @@ function listSteps(items){
 }
 function showControls(initial=false){
   const body=listSteps([
-    'Use as setas do teclado, WASD ou as setas abaixo do mapa. Também dá para clicar no chão para andar.',
-    'Em Pontos do mapa, escolha um lugar. Use Ir até o local para caminhar até a pista. Para chegar à balsa, caminhe com os controles do mapa.',
-    'Perto de um objeto, aperte X ou clique no aviso sobre o mapa. O Aviso de embarque é um bom primeiro passo.',
-    'Abra Pistas deste desafio no painel do enigma para reler o que a equipe já encontrou.'
+    'Ande com as setas, WASD ou os botões abaixo do mapa.',
+    'Em Pontos do mapa, escolha um lugar e clique em Ir até o local.',
+    'Perto de um objeto, aperte X ou clique no aviso sobre a ilha.',
+    'Releia as pistas em Pistas deste desafio, dentro de cada enigma.'
   ]);
   show('Guia da ilha','Como jogar','Use Missão atual para ver qual é o próximo objetivo.',body,
     initial?'Explorar a ilha':'Voltar ao mapa',initial?'primary':'quiet');
