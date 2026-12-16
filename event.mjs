@@ -164,7 +164,7 @@ export function createEvent(code,count,publish,now=Date.now){
     const slots=new Set([...room.members.values()].map(p=>p.slot));
     const slot=COLORS.findIndex((_,i)=>!slots.has(i));
     const name=profile.nick?safeName(profile.nick,'nick'):'Pessoa '+(slot+1);
-    if([...room.members.values()].some(other=>nameKey(other.name)===nameKey(name)))throw fail('Já existe alguém com esse apelido na sala.');
+    if([...room.members.values()].some(other=>nameKey(other.name)===nameKey(name)))throw fail('Esse apelido está em uso nesta sala. Se você já entrou em outra aba, volte para ela ou feche a outra aba e tente de novo.');
     if(profile.avatar!==undefined&&!AVATARS.includes(profile.avatar))throw fail('Escolha um dos avatares disponíveis.');
     const p={id,slot,name,avatar:profile.avatar??AVATARS[slot],...SPAWN,color:COLORS[slot],direction:'down',lastStep:-Infinity,online:true};
     room.members.set(id,p);memberships.set(id,roomCode);
@@ -189,9 +189,9 @@ export function createEvent(code,count,publish,now=Date.now){
     }
     return state(room,room.admin);
   }
-  function leave(id,room){
+  function leave(id,room,deliberate=true){
     room.members.delete(id);memberships.delete(id);
-    if(room.phase==='active'&&!room.members.size){
+    if(deliberate&&room.phase==='active'&&!room.members.size){
       room.phase='left';room.ended=now();room.notice='A equipe encerrou a partida. Os pontos foram mantidos.';
     }
     broadcast(room);
@@ -279,12 +279,8 @@ export function createEvent(code,count,publish,now=Date.now){
   }
   function disconnect(id){
     calls.delete(id);
-    const room=rooms.get(memberships.get(id)), player=room?.members.get(id);
-    if(!player)return;
-    if(room.phase==='waiting'){
-      room.members.delete(id);memberships.delete(id);
-    }else player.online=false;
-    broadcast(room);
+    const room=rooms.get(memberships.get(id));
+    if(room)leave(id,room,false);
   }
   function rate(id){
     const second=Math.floor(now()/1000),prior=calls.get(id);

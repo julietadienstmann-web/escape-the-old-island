@@ -1,4 +1,4 @@
-import { createEvent } from './event.mjs?v=14';
+import { createEvent } from './event.mjs?v=15';
 import { roomCode } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 
@@ -9,6 +9,13 @@ let soloEvent, soloTicker;
 const pending = new Map();
 const guests = new Map();
 let requestId=0;
+
+window.addEventListener('pagehide',()=>{
+  if(host||!peer)return;
+  const guest=peer;
+  peer=null;
+  guest.destroy();
+});
 
 function openPeer(id) {
   if(!globalThis.Peer) return Promise.reject(Error('O módulo multiplayer não carregou. Atualize a página.'));

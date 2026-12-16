@@ -17,7 +17,7 @@ Na tela inicial, escolha **Jogar sozinho**. Os dois enigmas, o mapa e os 20 minu
 
 ## Dados e conexão
 
-A versão pública permite um apelido de jogo (até 12 letras) e um nome de equipe (até 24 caracteres), com validação e filtro de termos reservados ou ofensivos. A lista de apelidos aparece na própria sala e no painel de quem organiza. O ranking mostra apenas nomes de equipes e resultados. O jogo dispensa cadastro. **Sair da sala** libera a vaga daquele participante. Os códigos de sala usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
+A versão pública permite um apelido de jogo (até 12 letras) e um nome de equipe (até 24 caracteres), com validação e filtro de termos reservados ou ofensivos. A lista de apelidos aparece na própria sala e no painel de quem organiza. O ranking mostra apenas nomes de equipes e resultados. O jogo dispensa cadastro. **Sair da sala** libera a vaga daquele participante. O apelido precisa ser único entre os participantes conectados àquela sala. Fechar ou recarregar a página do jogador libera a vaga assim que a conexão fecha. Durante a rodada, ele pode entrar de novo com o mesmo apelido e o código da sala. Os pontos ficam com a sala. Os códigos de sala usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
 
 O total de conexões simultâneas na prática depende do navegador, do computador e da rede da organização. Para eventos maiores, faça um teste com o público esperado.
 
