@@ -374,7 +374,60 @@ function managePlayer(room,player){
   body.append(controls,error);
   show('Organização','Gerenciar '+player.name,'Sala atual · '+room.name,body,'Cancelar');
 }
+function roomCard(eventCode,room,closed=false){
+  const invite=formatInvite(eventCode,room.code);
+  const card=node('article',undefined,'invite-card');
+  const header=node('div',undefined,'invite-header');
+  const title=node('h4',room.name);
+  const nameRow=node('div',undefined,'invite-name');
+  nameRow.append(title);
+  if(!closed)nameRow.append(node('span',room.size+'/5','invite-capacity'));
+  const metadata=node('div',undefined,'invite-meta');
+  const phase=closed?'Rodada '+(room.round??1)+' · '+roomPhases[room.phase]:roomPhases[room.phase];
+  metadata.append(node('code',invite,'invite-code'),node('span',phase,'invite-phase'));
+  const identity=node('div',undefined,'invite-identity');
+  identity.append(nameRow,metadata);
+  header.append(identity);
+  if(!closed){
+    const controls=node('div',undefined,'row invite-actions');
+    const copy=button('Copiar código',()=>copyText(invite,'Código de '+room.name+' copiado.'),'quiet');
+    copy.setAttribute('aria-label','Copiar código de '+room.name);
+    const enter=button(room.hasAdmin?'Voltar à sala':'Entrar como Admin',async()=>{
+      enter.disabled=true;
+      prepareMusic();
+      try{showGame(await api('/admin/enter',{room:room.code}));}
+      catch(error){$('event-feedback').textContent=error.message;}
+      finally{enter.disabled=false;}
+    });
+    enter.setAttribute('aria-label',enter.textContent+' em '+room.name);
+    controls.append(copy,enter);
+    header.append(controls);
+  }
+  card.append(header);
+  if(!room.roster.length){
+    card.append(node('p',closed?'Sem participantes':'Aguardando participantes','invite-empty'));
+    return card;
+  }
+  const roster=node('ul',undefined,'invite-roster');
+  roster.setAttribute('aria-label','Participantes de '+room.name);
+  for(const player of room.roster){
+    const item=node('li');
+    const label=player.name+(!closed&&!player.online?' · offline':'');
+    const member=closed?node('span',undefined,'invite-member'):
+      button('',()=>managePlayer(room,player),'invite-member');
+    member.append(avatarIcon(player.avatar),node('span',label));
+    if(!closed){
+      member.setAttribute('aria-label','Gerenciar '+label+' em '+room.name);
+      member.title='Gerenciar '+player.name;
+    }
+    item.append(member);
+    roster.append(item);
+  }
+  card.append(roster);
+  return card;
+}
 function board(view){
+  const previous=eventView;
   eventView=view;
   const hash=JSON.stringify(view);
   const activeRooms=view.rooms.filter(room=>['active','waiting'].includes(room.phase));
@@ -392,44 +445,11 @@ function board(view){
   $('team-invites').hidden=!view.organizer;
   $('copy-codes').hidden=!view.organizer||!activeRooms.length;
   $('no-active-rooms').hidden=activeRooms.length>0;
-  $('event-rooms').replaceChildren(...activeRooms.map(room=>{
-    const invite=formatInvite(view.code,room.code);
-    const card=node('div',undefined,'invite-card');
-    const title=node('strong',room.name+' · '+room.size+'/5');
-    const roster=node('ul',undefined,'crew');
-    if(!room.roster.length)roster.append(node('li','Aguardando participantes','status'));
-    for(const player of room.roster){
-      const item=node('li',undefined,player.online?'crew-item':'crew-item offline');
-      item.append(avatarIcon(player.avatar),node('span',player.name+(player.online?'':' · offline')));
-      const manage=button('Gerenciar',()=>managePlayer(room,player),'roster-manage');
-      manage.setAttribute('aria-label','Gerenciar '+player.name+' em '+room.name);
-      item.append(manage);
-      roster.append(item);
-    }
-    const adminButton=button(room.hasAdmin?'Voltar à sala como Admin':'Entrar como Admin',async()=>{
-      adminButton.disabled=true;
-      prepareMusic();
-      try{showGame(await api('/admin/enter',{room:room.code}));}
-      catch(error){$('event-feedback').textContent=error.message;}
-      finally{adminButton.disabled=false;}
-    },'quiet');
-    card.append(title,node('code',invite,'invite-code'),node('small',roomPhases[room.phase]),roster,button('Copiar código',()=>copyText(invite,'Código de '+room.name+' copiado.')),adminButton);
-    return card;
-  }));
   $('finished-games').hidden=!view.organizer||!archivedRooms.length;
-  $('finished-rooms').replaceChildren(...archivedRooms.sort((a,b)=>(b.round??1)-(a.round??1)).map(room=>{
-    const card=node('article',undefined,'invite-card archived-card');
-    const roster=node('ul',undefined,'crew');
-    for(const player of room.roster){
-      const item=node('li',undefined,'crew-item');
-      item.append(avatarIcon(player.avatar),node('span',player.name));
-      roster.append(item);
-    }
-    if(!roster.children.length)roster.append(node('li','Sem participantes','status'));
-    card.append(node('strong',room.name),node('code',formatInvite(view.code,room.code),'invite-code'),
-      node('small','Rodada '+(room.round??1)+' · '+roomPhases[room.phase]),roster);
-    return card;
-  }));
+  if(!previous||previous.code!==view.code||previous.organizer!==view.organizer||JSON.stringify(previous.rooms)!==JSON.stringify(view.rooms)){
+    $('event-rooms').replaceChildren(...(view.organizer?activeRooms.map(room=>roomCard(view.code,room)):[]));
+    $('finished-rooms').replaceChildren(...(view.organizer?archivedRooms.sort((a,b)=>(b.round??1)-(a.round??1)).map(room=>roomCard(view.code,room,true)):[]));
+  }
   renderRanking();
 }
 function selectedRanking(){
@@ -495,6 +515,7 @@ function openEvent(code,seed){
   eventCode=code;
   rankingRound=state?.admin?undefined:state?.round;
   $('lobby').hidden=true;$('game').hidden=true;$('event').hidden=false;
+  window.scrollTo(0,0);
   $('event-title').textContent=seed?.organizer?'Painel da organização':'Ranking do evento';
   $('event-status').textContent='Carregando ranking…';
   $('event-feedback').textContent='';
@@ -561,7 +582,6 @@ $('add-room').onclick=()=>{
       dialog.close();
       $('event-feedback').textContent=(count===1?'1 sala criada.':count+' salas criadas.')+
         (result.round!==previousRound?' A nova rodada está pronta para receber os jogadores.':'');
-      document.querySelector('.event-content').scrollTop=0;
     }catch(error){feedback.textContent=error.message;}
     finally{create.disabled=false;}
   };

@@ -63,20 +63,39 @@ dialog .row{flex-wrap:wrap;margin-top:.65rem}
 @media(max-width:780px){.game-grid{grid-template-columns:1fr}.sidebar{grid-template-columns:1fr 1fr}.panel{min-width:0}}
 @media(max-width:420px){.sidebar{grid-template-columns:1fr}.callout{font-size:.78rem}}
 
-.event{max-width:900px;margin:auto;padding-bottom:1.5rem}
+.event{max-width:960px;margin:auto;padding-bottom:1.5rem}
+.event .summary{margin-bottom:.35rem}
 .event .panel{margin-bottom:.75rem}
-.event-actions{flex-wrap:wrap;margin-bottom:.8rem}
-.event-rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:.45rem;margin-top:.6rem}
-.event-rooms button{text-align:left}
-.table-wrap{overflow:auto}
+.event-toolbar{position:sticky;top:0;z-index:3;background:var(--back);margin:.6rem 0 .8rem}
+.event-actions,.ranking-actions{flex-wrap:wrap}
+.event-actions:has(button:not([hidden])){padding:.45rem .55rem;border:1px solid var(--border);background:var(--surface);border-radius:4px}
+.event-actions button,.ranking-actions button{font-size:.85rem;min-height:38px;padding:.35rem .6rem}
+#event-feedback:empty{display:none}
+#event-feedback{margin:0;padding:.3rem .55rem;color:var(--mint);overflow-wrap:anywhere}
+.event-rooms{display:grid;gap:.45rem;margin-top:.55rem}
+.event-rooms:empty{display:none}
+.table-wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;margin:.65rem 0}
 th,td{padding:.44rem .55rem;text-align:left;border-bottom:1px solid var(--border)}
 th{font-size:.82rem;color:var(--muted)}
 #team-count{max-width:7rem}
 
-.invite-card{display:grid;gap:.35rem;background:#14262b;padding:.5rem;border:1px solid var(--border)}
-.invite-card a{color:var(--mint);font-weight:720}
-.invite-card button{font-size:.8rem}
+.invite-card{display:grid;gap:.42rem;min-width:0;background:#14262b;padding:.58rem .65rem;border:1px solid var(--border);border-radius:4px}
+.invite-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.42rem .8rem}
+.invite-identity{min-width:0}
+.invite-name,.invite-meta,.invite-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .5rem}
+.invite-name h4{margin:0;font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
+.invite-capacity{font:700 .75rem var(--mono);color:var(--mint);border:1px solid var(--border);border-radius:4px;padding:.16rem .3rem}
+.invite-meta{margin-top:.2rem}
+.invite-code{font:700 .82rem var(--mono);letter-spacing:.035em;color:var(--text);overflow-wrap:anywhere}
+.invite-phase{font-size:.76rem;color:var(--muted)}
+.invite-actions button{font-size:.8rem;min-height:38px;padding:.3rem .55rem}
+.invite-card .invite-empty{margin:0;font-size:.78rem;color:var(--muted)}
+.invite-card .invite-roster{display:flex;flex-wrap:wrap;gap:.3rem;margin:0;padding:0;list-style:none}
+.invite-member{display:inline-flex;align-items:center;gap:.32rem;font-size:.77rem;border-radius:4px;padding:.15rem .46rem}
+button.invite-member{min-height:32px}
+.invite-member .avatar-icon{width:14px;height:21px}
+.invite-member .avatar-icon img{width:56px;height:84px}
 
 .briefing ol{padding-left:1.4rem}
 .briefing li{margin:.35rem 0}
@@ -92,13 +111,9 @@ th{font-size:.82rem;color:var(--muted)}
 .crew-item{display:flex;align-items:center;gap:.35rem;min-width:0;overflow-wrap:anywhere}
 .crew-item.offline{opacity:.65}
 .admin-chip{color:#172423;background:#f1dc95;padding:0 .3rem;border-radius:3px;font-size:.7rem}
-.invite-card .crew{min-height:2rem}
-.invite-card small{font-size:.76rem}
 
-#player-entry,#guest-join>.row,#room-entry>.row{margin-top:1rem}#room-entry-code{max-width:17rem;text-transform:uppercase}.invite-code{font-size:1.05rem;letter-spacing:.07em;color:var(--text,#fff)}
+#player-entry,#guest-join>.row,#room-entry>.row{margin-top:1rem}#room-entry-code{max-width:17rem;text-transform:uppercase}
 
-.roster-manage{margin-left:auto}
-.invite-card .crew-item>span:nth-child(2){overflow-wrap:anywhere}
 #move-destination{max-width:100%;background:#0f2023;color:var(--text);border:1px solid #678388;font:inherit;padding:.45rem}
 .remove-player{color:#ffccbb;border-color:#be8b7e}
 
@@ -128,19 +143,6 @@ html{scrollbar-gutter:stable}
 #player-entry,#play-solo{margin-top:0}
 #player-entry{flex-wrap:wrap}
 #lobby-error:empty{display:none}
-.event{
-  height:clamp(390px,calc(100dvh - 87px),850px);
-  display:grid;grid-template-rows:auto 3.3rem auto minmax(0,1fr) 2.3rem;
-}
-.event-content{min-height:0;overflow:auto;scrollbar-gutter:stable}
-#event-status,#event-feedback{overflow:auto;min-height:0}
-.event-actions{min-height:3rem}
-.event-rooms{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
-.invite-card{grid-template-rows:2.5rem 1.65rem 1.25rem 11rem auto auto}
-.invite-card>strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.invite-card .crew{min-height:0;overflow:auto;scrollbar-gutter:stable}
-.invite-card .crew-item:not(:last-child){margin-bottom:.18rem}
-.table-wrap{min-height:7rem}
 #game .summary{height:5rem}
 #objective{overflow-wrap:anywhere}
 @media(max-width:780px){
@@ -154,7 +156,6 @@ html{scrollbar-gutter:stable}
   .lobby-intro h1{font-size:clamp(1.7rem,9cqi,2.7rem);margin:.35rem 0 .55rem}
   .lobby-intro h2{font-size:clamp(1rem,5cqi,1.45rem)}
   .poppers-logo{width:70px;float:right;margin-left:.65rem}
-  .event{height:clamp(420px,calc(100dvh - 70px),850px);grid-template-rows:auto 4.25rem auto minmax(0,1fr) 2.65rem}
 }
 
 @media(min-width:781px){
@@ -274,10 +275,8 @@ html{scrollbar-gutter:stable}
 
 #room-code-help{display:block;margin-top:.24rem}
 
-.archived-card{grid-template-rows:auto auto auto 1fr;align-content:start}
-.archived-card .crew{min-height:0;overflow:visible;scrollbar-gutter:auto}
 .ranking-heading{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:space-between}
-#ranking-rounds{flex-wrap:wrap;gap:.3rem}
+#ranking-rounds{flex-wrap:wrap;gap:.3rem;margin-top:.45rem}
 #ranking-rounds button{font-size:.76rem;padding:.32rem .5rem}
 #ranking-rounds [aria-pressed=true]{color:#132629;background:var(--mint);border-color:var(--mint)}
 
