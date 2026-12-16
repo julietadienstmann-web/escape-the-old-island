@@ -753,7 +753,7 @@ canvas.onclick=event=>{
   else if(walkable(x,y))goal={x,y,radius:0};
 };
 document.addEventListener('keydown',event=>{
-  if(openingAt!==null||!state||dialog.open||event.target.matches('input,textarea,button,summary')||event.ctrlKey||event.metaKey||event.altKey)return;
+  if(openingAt!==null||!state||$('game').hidden||dialog.open||event.target.matches('input,textarea,select,[contenteditable]')||event.ctrlKey||event.metaKey||event.altKey)return;
   const key=event.key.length===1?event.key.toLowerCase():event.key;
   if(keys[key]){
     event.preventDefault();
