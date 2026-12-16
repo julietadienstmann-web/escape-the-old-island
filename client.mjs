@@ -13,7 +13,7 @@ const canvas=$('map'),g=canvas.getContext('2d'),clockLabel=$('clock-label');
 const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dock=objects.find(object=>object.type==='boat');
 const seenAdminRounds=new Set();
-const openingControls=document.querySelectorAll('.map-toolbar,.game-guide,.room-panel,#controls-help,#briefing-help,#open-ranking');
+const openingControls=document.querySelectorAll('.map-toolbar,.milestones,.landmark-panel,.room-panel,#controls-help,#briefing-help,#open-ranking');
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
 let departureAt=null, state, stream, near, selectedPoint, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';

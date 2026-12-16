@@ -185,28 +185,28 @@ html{scrollbar-gutter:stable}
   #guest-join .avatar-choice{font-size:.63rem}
 }
 
-main:has(>#game:not([hidden])){max-width:1660px;padding-inline:clamp(8px,1.45vw,24px)}
-body:has(#game:not([hidden])) .top{height:48px}
-#game{--guide-width:clamp(236px,19vw,270px);--map-width:max(530px,calc((100dvh - 165px) * 1.44));
-  max-width:calc(var(--map-width) + var(--guide-width) + .75rem);margin-inline:auto}
-#game .summary{min-height:3.35rem;margin-bottom:.38rem}
+main:has(>#game:not([hidden])),body:has(#game:not([hidden])) .top{max-width:none;padding-inline:clamp(8px,1.2vw,20px)}
+body:has(#game:not([hidden])) .top{height:42px}
+#game{--guide-width:clamp(240px,20vw,296px);--map-width:max(530px,calc((100dvh - 126px) * 1.44))}
+#game .summary{display:grid;grid-template-columns:minmax(0,1fr) var(--guide-width);gap:.75rem;min-height:3rem;margin-bottom:.28rem}
+#game .summary>div:first-child{justify-self:end;width:min(100%,var(--map-width))}
 #game .summary h2{margin-top:.18rem}
-#game .clock-box{padding:.22rem .55rem;min-width:102px}
+#game .clock-box{justify-self:end;padding:.16rem .55rem;min-width:102px;line-height:1.08}
+#game .clock-box strong{line-height:1.05}
 .game-grid{display:grid;align-items:start;grid-template-columns:minmax(0,1fr) var(--guide-width);
-  grid-template-areas:"map guide" "team guide";gap:.42rem .75rem;padding-bottom:1.2rem}
-.map-area{grid-area:map;min-width:0}
-.game-guide{grid-area:guide;display:grid;gap:.45rem;min-width:0}
-.game-grid .sidebar{grid-area:team;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.45rem;min-width:0}
+  gap:.45rem .75rem;padding-bottom:1.2rem}
+.map-area{justify-self:end;width:min(100%,var(--map-width));min-width:0}
+.map-area .screen{padding:3px}
+.game-guide{display:grid;gap:.42rem;min-width:0}
 .map-toolbar{
-  display:grid;grid-template-columns:auto minmax(0,1fr);gap:.7rem;align-items:center;
-  min-height:3rem;padding:.25rem 0;
+  display:flex;flex-wrap:wrap;gap:.26rem .7rem;align-items:flex-start;padding:.25rem 0;
 }
-.map-toolbar .status{font-size:.83rem;line-height:1.2;margin:0;min-height:0}
-.movement{display:flex;align-items:center;gap:.55rem}
-#movement-label{font-size:.76rem;line-height:1.12;color:var(--text);font-weight:650}
-#movement-label small{display:block;font-weight:500;font-size:.72rem;margin-top:.18rem}
-.arrow-pad{display:grid;grid-template-columns:repeat(3,27px);grid-template-rows:repeat(2,25px);gap:2px}
-.arrow-pad button{width:27px;height:25px;padding:0;font-weight:650}
+.map-toolbar .status{flex:1 1 190px;font-size:.83rem;line-height:1.2;margin:.12rem 0 0;min-height:0}
+.map-toolbar .status:empty{display:none}
+.movement{display:flex;align-items:flex-start;gap:.55rem}
+#movement-label{font-size:.76rem;line-height:1.12;margin-top:.17rem;color:var(--text);font-weight:650}
+.arrow-pad{display:grid;grid-template-columns:repeat(3,24px);grid-template-rows:repeat(2,24px);gap:2px}
+.arrow-pad button{width:24px;height:24px;padding:0;line-height:1;font-weight:650}
 .arrow-pad button:first-child{grid-column:2;grid-row:1}
 .arrow-pad button:nth-child(2){grid-column:1;grid-row:2}
 .arrow-pad button:nth-child(3){grid-column:2;grid-row:2}
@@ -217,6 +217,8 @@ body:has(#game:not([hidden])) .top{height:48px}
 .landmark-heading small{font-size:.73rem}
 .landmarks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.27rem}
 .game-guide .landmarks{grid-template-columns:1fr}
+.game-guide .point-group{grid-template-columns:repeat(2,minmax(0,1fr))}
+.game-guide .point-group h4{grid-column:1/-1}
 .landmarks button{text-align:left;overflow-wrap:anywhere;font-size:.76rem;padding:.25rem .42rem;line-height:1.2;min-height:29px}
 .callout{font-size:.82rem;max-width:calc(100% - 1rem);min-width:0}
 .room-panel{padding:.6rem}
@@ -230,16 +232,17 @@ body:has(#game:not([hidden])) .top{height:48px}
 .room-panel .crew-item .avatar-icon{width:16px;height:24px}
 .room-panel .avatar-icon img{width:64px;height:96px}
 .room-actions button{min-height:32px;padding:.33rem .45rem;font-size:.74rem}
-.room-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.28rem}
+.room-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem}
 .clue-list{padding-inline-start:1.3rem}
 .clue-list li+li{margin-top:.65rem}
 @media(max-width:780px){
-  .game-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "guide" "team"}
+  #game .summary{grid-template-columns:minmax(0,1fr) auto}
+  .game-grid{grid-template-columns:minmax(0,1fr)}
+  .map-area,#game .summary>div:first-child{width:100%}
   .game-guide .landmarks{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .game-guide .point-group{grid-template-columns:1fr}
 }
 @media(max-width:460px){
-  #movement-label{max-width:6rem}
-  .game-grid .sidebar{grid-template-columns:minmax(0,1fr)}
   .game-guide .landmarks{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(pointer:coarse){
