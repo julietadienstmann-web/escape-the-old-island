@@ -13,7 +13,7 @@ const openingDuration=reduced?1250:7600;
 const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.room-panel,.journal-panel,#controls-help,#briefing-help,#open-ranking');
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
-let state, stream, near, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
+let state, stream, near, selectedPoint, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
 let eventView, eventCode, eventHash='', eventTimer, eventSequence=0, rankingRound, pendingBrief=null, chosenAvatar=AVATARS[0];
 const briefings=[
   {
@@ -134,6 +134,7 @@ function receive(next){
     canvas.focus({preventScroll:true});
   }
   state=next;skew=Date.now()-next.serverTime;
+  $('landmark-go').hidden=next.phase!=='active'&&!next.admin;
   startOpening();
   const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.deadline,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
@@ -555,7 +556,7 @@ function listSteps(items){
 function showControls(initial=false){
   const body=listSteps([
     'Para andar, use as setas do teclado ou as teclas W, A, S e D. Você também pode usar as setas abaixo do mapa ou clicar no chão da ilha.',
-    'Clique em um ponto do mapa para ver o que fazer lá. Durante a rodada, o avatar caminha até o local e abre a pista ou o desafio ao chegar.',
+    'Em Pontos do mapa, clique em um lugar para ver o que fazer. Escolha Ir até o local para o avatar caminhar até lá e abrir a pista ao chegar.',
     'Se chegar por conta própria, aperte X ou clique no aviso sobre o mapa. Comece pelo Aviso de embarque.',
     'As pistas lidas por qualquer pessoa da equipe ficam no Diário de bordo.'
   ]);
@@ -716,22 +717,27 @@ function route(start,target){
   return null;
 }
 function showPoint(object){
-  const detail=$('landmark-detail');
+  selectedPoint=object;
   for(const control of $('landmarks').children){
     control.setAttribute('aria-expanded',String(control.dataset.point===object?.id));
   }
-  if(!object){detail.replaceChildren();return;}
-  detail.replaceChildren(node('strong',object.label??object.title),node('span',object.purpose));
+  const detail=$('landmark-detail');
+  detail.hidden=!object;
+  if(object)$('landmark-description').replaceChildren(node('strong',object.label??object.title),node('span',object.purpose));
 }
 function visit(object){
-  showPoint(object);
-  if(openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
+  if(!object||openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
   message('Indo até '+(object.label??object.title)+'.');
   goal={x:object.x,y:object.y,radius:2,object};
   canvas.focus({preventScroll:true});
 }
+$('landmark-go').onclick=()=>visit(selectedPoint);
 $('landmarks').replaceChildren(...objects.map(object=>{
-  const control=button(object.label??object.title,()=>visit(object),'quiet');
+  const control=button(object.label??object.title,()=>{
+    goal=null;keyHeld=null;
+    showPoint(object);
+    $('landmark-detail').scrollIntoView({block:'nearest',inline:'nearest'});
+  },'quiet');
   control.dataset.point=object.id;
   control.setAttribute('aria-expanded','false');
   control.setAttribute('aria-controls','landmark-detail');
@@ -743,7 +749,7 @@ canvas.onclick=event=>{
   const x=Math.floor((event.clientX-box.left)*canvas.width/box.width/TILE);
   const y=Math.floor((event.clientY-box.top)*canvas.height/box.height/TILE);
   const object=objects.find(o=>o.x===x&&o.y===y);
-  if(object)visit(object);
+  if(object){showPoint(object);visit(object);}
   else if(walkable(x,y))goal={x,y,radius:0};
 };
 document.addEventListener('keydown',event=>{
