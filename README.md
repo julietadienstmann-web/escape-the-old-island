@@ -1,6 +1,6 @@
 # Escape The Old Island — Rumo ao Poppers 2.0
 
-Escape room cooperativo de navegador. O painel cria de uma a doze ilhas independentes com até cinco jogadores por ilha. Para 30 pessoas, use seis ilhas. Todos veem o mesmo mapa da sua equipe, com um avatar por navegador.
+Escape room cooperativo de navegador. O painel cria ilhas independentes com até cinco jogadores por ilha. A opção **Adicionar sala** gera mais convites antes ou durante a rodada. As salas incluídas depois da largada usam o tempo restante do mesmo evento. Para 30 pessoas, use seis ilhas. Todos veem o mesmo mapa da sua equipe, com um avatar por navegador.
 
 1. Na tela inicial, escolha seis salas e clique em **Criar evento**.
 2. Mantenha a aba do painel aberta. Copie um convite por equipe e compartilhe cada código com seu grupo.
@@ -17,6 +17,8 @@ Na tela inicial, escolha **Jogar sozinho**. Os dois enigmas, o mapa e os 20 minu
 
 A versão pública usa avatares com rótulos automáticos e ranking por equipe, sem formulário de cadastro. Convites usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
 
+O total de conexões simultâneas na prática depende do navegador, do computador e da rede da organização. Para eventos maiores, faça um teste com o público esperado.
+
 A página estática usa GitHub Pages. O PeerJS sinaliza as conexões WebRTC. A sinalização e a conexão processam identificadores de sessão e informações de rede. Participantes convidados devem tratar o link da sala como um convite compartilhável. O placar confia no navegador da organização. Não inclua nomes, e-mails ou outros dados pessoais ao compartilhar o jogo.
 
-Arte e roteiro originais. PeerJS 1.5.5 distribuído sob a licença incluída em `vendor/PEERJS-LICENSE.txt`.
+Mapa e roteiro originais. Avatares de [Arslan Eren / Pixemith](https://arslaneren-dev.itch.io/free-top-down-rpg-characters), licença [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). PeerJS 1.5.5 distribuído sob a licença incluída em `vendor/PEERJS-LICENSE.txt`.

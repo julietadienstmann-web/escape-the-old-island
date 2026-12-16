@@ -1,8 +1,7 @@
-import { createEvent } from './event.mjs';
+import { createEvent } from './event.mjs?v=4';
 
 const eventID = /^[a-f0-9]{32}$/;
 const SOURCE = '0.peerjs.com';
-const MAX_LINKS = 48;
 let peer, link, connecting, host, currentEvent, watcher, ticker;
 let soloEvent, soloTicker;
 const pending = new Map();
@@ -26,9 +25,11 @@ function openPeer(id) {
 }
 
 function hostGuest(connection){
-  if(guests.size>=MAX_LINKS){connection.on('open',()=>connection.close());return;}
   const id=connection.peer;
   const previous=guests.get(id);
+  if(!previous&&guests.size>=host.linkCapacity()){
+    connection.on('open',()=>connection.close());return;
+  }
   guests.set(id,connection);
   previous?.close();
   connection.on('data',data=>{
@@ -50,7 +51,7 @@ function hostGuest(connection){
 async function create(body){
   if(host)return host.run(null,'/ranking',{},true);
   if(peer)throw Error('Abra a página inicial em outra aba para organizar um novo evento.');
-  if(!Number.isInteger(body.count)||body.count<1||body.count>12)throw Error('Escolha de 1 a 12 equipes.');
+  if(!Number.isSafeInteger(body.count)||body.count<1)throw Error('Informe um número inteiro de salas, a partir de 1.');
   currentEvent=crypto.randomUUID().replaceAll('-','');
   peer=await openPeer('old-island-'+currentEvent);
   host=createEvent(currentEvent,body.count,(id,state)=>{

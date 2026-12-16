@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=3">
+<link rel="stylesheet" href="./style.css?v=4">
 <header class="top"><span class="brand"><i></i> POPPERS 2.0</span><span id="connection" role="status"></span></header>
 <main>
 <section id="lobby" class="lobby">
@@ -23,7 +23,7 @@
     <button id="play-solo" class="primary">Jogar sozinho</button>
     <div id="organizer-tools" class="join">
       <label for="team-count">Quantidade de salas (até 5 pessoas por sala)</label>
-      <div class="row"><input id="team-count" type="number" min="1" max="12" value="6"><button id="create-event" class="primary">Criar evento</button></div>
+      <div class="row"><input id="team-count" type="number" min="1" step="1" value="6"><button id="create-event" class="primary">Criar evento</button></div>
       <p class="status">Abra os convites em abas separadas. Mantenha o painel aberto durante a rodada.</p>
     </div>
     <p id="lobby-error" class="status" role="status"></p>
@@ -34,6 +34,7 @@
   <p id="event-status" class="status" role="status"></p>
   <div class="row event-actions">
     <button id="event-start" class="primary" hidden>Iniciar todas as salas</button>
+    <button id="add-room" hidden>Adicionar sala</button>
     <button id="ranking-copy">Copiar link do ranking</button>
     <button id="scores-copy" hidden>Copiar resultados</button>
   </div>
@@ -69,5 +70,5 @@
 </main>
 <dialog id="panel" aria-labelledby="dialog-title"><section id="panel-content"></section></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=3"></script>
+<script type="module" src="./client.mjs?v=4"></script>
 </html>

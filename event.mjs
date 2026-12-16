@@ -7,7 +7,7 @@ const COLORS=['#f1b74c','#6bdab9','#ff887e','#9eb6ff','#eeb1f1'];
 function fail(text){return new Error(text);}
 
 export function createEvent(code,count,publish,now=Date.now){
-  const rooms=new Map();
+  const rooms=new Map(), memberships=new Map();
   const calls=new Map();
   function makeRoom(eventCode=null,team=null){
     let code;
@@ -139,17 +139,25 @@ export function createEvent(code,count,publish,now=Date.now){
       broadcast(room);
       return state(room,existing);
     }
-    if([...rooms.values()].some(candidate=>candidate.members.has(id)))throw fail('Você já entrou por outra sala.');
+    if(memberships.has(id))throw fail('Você já entrou por outra sala.');
     if(advance(room)||['expired','won'].includes(room.phase))throw fail('A partida desta equipe já terminou.');
     if(room.members.size>=MAX_PLAYERS)throw fail('A sala já tem cinco pessoas.');
     const slots=new Set([...room.members.values()].map(p=>p.slot));
     const slot=COLORS.findIndex((_,i)=>!slots.has(i));
     const p={id,slot,name:'Pessoa '+(slot+1),...SPAWN,color:COLORS[slot],direction:'down',lastStep:-Infinity,online:true};
-    room.members.set(id,p);broadcast(room);
+    room.members.set(id,p);memberships.set(id,roomCode);broadcast(room);
     return state(room,p);
   }
   function run(id,cmd,body,owner=false){
     if(cmd==='/ranking')return eventState(event,owner?null:'guest');
+    if(cmd==='/event/room'&&owner){
+      const snapshot=eventState(event,null);
+      if(snapshot.complete)throw fail('Este evento já terminou. Crie outro para abrir mais salas.');
+      const room=makeRoom(event.code,event.codes.length+1);
+      event.codes.push(room.code);
+      if(event.started)startRoom(room,event.started);
+      return eventState(event,null);
+    }
     if(cmd==='/event/start'&&owner){
       if(!event.started){
         if(![...rooms.values()].some(r=>r.members.size))throw fail('Aguarde pelo menos uma equipe entrar.');
@@ -171,13 +179,12 @@ export function createEvent(code,count,publish,now=Date.now){
   }
   function disconnect(id){
     calls.delete(id);
-    for(const room of rooms.values()){
-      const player=room.members.get(id);
-      if(!player)continue;
-      if(room.phase==='waiting')room.members.delete(id);
-      else player.online=false;
-      broadcast(room);
-    }
+    const room=rooms.get(memberships.get(id)), player=room?.members.get(id);
+    if(!player)return;
+    if(room.phase==='waiting'){
+      room.members.delete(id);memberships.delete(id);
+    }else player.online=false;
+    broadcast(room);
   }
   function rate(id){
     const second=Math.floor(now()/1000),prior=calls.get(id);
@@ -186,5 +193,5 @@ export function createEvent(code,count,publish,now=Date.now){
     return count<=22;
   }
   function tick(){for(const room of rooms.values())if(advance(room))broadcast(room);}
-  return {run,disconnect,rate,tick};
+  return {run,disconnect,rate,tick,linkCapacity:()=>event.codes.length*MAX_PLAYERS+32};
 }

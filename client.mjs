@@ -1,6 +1,6 @@
 import { TILE, distance, objects, walkable } from './world.mjs';
-import { drawCover, drawMap } from './art.mjs?v=3';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=2';
+import { drawCover, drawMap } from './art.mjs?v=4';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=4';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
@@ -154,6 +154,7 @@ function board(view){
   $('event-status').textContent=view.complete?'Todas as salas terminaram.':
     view.started?'Rodada em andamento. Os pontos são atualizados durante o jogo.':'Distribua os convites e inicie a rodada quando as equipes estiverem prontas.';
   $('event-start').hidden=!view.organizer||view.started;
+  $('add-room').hidden=!view.organizer||view.complete;
   $('team-invites').hidden=!view.organizer||view.complete;
   $('scores-copy').hidden=!view.ranking.length;
   $('event-rooms').replaceChildren(...view.rooms.map(room=>{
@@ -193,7 +194,7 @@ function openEvent(code,seed){
   $('event-title').textContent='Painel do evento';
   $('event-status').textContent='Carregando ranking…';
   $('event-feedback').textContent='';
-  $('event-start').hidden=true;$('team-invites').hidden=true;$('scores-copy').hidden=true;
+  $('event-start').hidden=true;$('add-room').hidden=true;$('team-invites').hidden=true;$('scores-copy').hidden=true;
   $('event-ranking').replaceChildren();$('no-ranking').hidden=true;
   if(seed)board(seed);
   else refreshEvent(sequence);
@@ -211,6 +212,15 @@ $('event-start').onclick=async()=>{
   const control=$('event-start');control.disabled=true;
   try{board(await api('/event/start',{event:eventCode}));}
   catch(error){$('event-feedback').textContent=error.message;}
+  finally{control.disabled=false;}
+};
+$('add-room').onclick=async()=>{
+  const control=$('add-room');control.disabled=true;
+  try{
+    const result=await api('/event/room',{event:eventCode});
+    board(result);
+    $('event-feedback').textContent='Equipe '+result.rooms.length+' criada. O convite está na lista.';
+  }catch(error){$('event-feedback').textContent=error.message;}
   finally{control.disabled=false;}
 };
 $('ranking-copy').onclick=()=>copyText(link('evento',eventCode).href,'Link do ranking copiado.');

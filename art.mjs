@@ -1,5 +1,25 @@
 import { WIDTH, HEIGHT, TILE, ground, trees, objects } from './world.mjs';
 
+const spriteNames=['adventurer','archer','farmer','mage','princess'];
+const sprites=spriteNames.map(name=>{
+  const image=new Image();
+  image.src=new URL('./avatars/'+name+'.png',import.meta.url).href;
+  return image;
+});
+const directionRows={down:0,left:1,right:2,up:3};
+const motion=new Map();
+
+function walkingFrame(p,t){
+  if(!t)return 0;
+  const last=motion.get(p.id);
+  if(!last||last.x!==p.x||last.y!==p.y){
+    const keep=last&&t-last.step<240;
+    motion.set(p.id,{x:p.x,y:p.y,step:t,start:keep?last.start:t});
+  }
+  const current=motion.get(p.id);
+  return last&&t-current.step<220?Math.floor((t-current.start)/90)%4:0;
+}
+
 const fill=(g,color,x,y,w,h)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
 const terrain={
   sea:['#297785','#3e8f97','#287381'],shallows:['#56a9a8','#85c6b9','#4ea6a2'],sand:['#deb580','#f2ce98','#c3986b'],
@@ -118,18 +138,23 @@ function avatar(g,p,t,active){
   const x=p.x*TILE+12,y=p.y*TILE+12;
   fill(g,'#2a3c4470',x-7,y+5,14,5);
   if(active){fill(g,'#fff0bb',x-9,y+10,18,1);fill(g,'#fff0bb',x-10,y+7,1,4);fill(g,'#fff0bb',x+9,y+7,1,4);}
-  const bob=p.online&&Math.sin(t/380+p.id)>0?1:0;
-  fill(g,'#333342',x-4,y+4,3,4-bob);fill(g,'#29353a',x+1,y+4,3,4);
-  fill(g,'#304349',x-6,y-2,12,7);fill(g,p.color,x-4,y-3,8,7);
-  fill(g,'#5c4339',x-5,y-10,10,8);fill(g,'#e3aa7c',x-4,y-7,8,5);
-  fill(g,p.color,x-6,y-12,12,4);fill(g,'#fff1c4',x-1,y-11,5,1);
-  if(p.direction!=='up')fill(g,'#443e3e',x+(p.direction==='left'?-3:1),y-6,2,1);
+  const image=sprites[p.id];
+  const frame=walkingFrame(p,t);
+  if(image?.complete&&image.naturalWidth){
+    g.imageSmoothingEnabled=false;
+    g.drawImage(image,frame*16,(directionRows[p.direction]??0)*24,16,24,x-16,y-40,32,48);
+  }else{
+    fill(g,'#263037',x-5,y-7,10,13);
+    fill(g,p.color,x-4,y-7,8,9);
+    fill(g,'#ecc198',x-3,y-13,6,6);
+  }
   g.font='bold 11px monospace';g.textAlign='center';
   const label=p.name.slice(0,16)+(active?' · você':'');
   if(!label)return;
   const w=g.measureText(label).width;
-  fill(g,'#102529',x-w/2-3,y-27,w+6,12);
-  g.fillStyle=p.online||active?'#fdf4d5':'#adc2c1';g.fillText(label,x,y-18);
+  fill(g,'#102529',x-w/2-4,y-47,w+8,13);
+  fill(g,p.color,x-w/2-4,y-47,2,13);
+  g.fillStyle=p.online||active?'#fdf4d5':'#adc2c1';g.fillText(label,x,y-37);
 }
 
 const bg=document.createElement('canvas');
@@ -174,12 +199,16 @@ export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labe
 export function drawCover(canvas){
   const source=document.createElement('canvas');
   source.width=WIDTH*TILE;source.height=HEIGHT*TILE;
-  drawMap(source.getContext('2d'),[
-    {id:0,name:'',color:'#f1b74c',x:16,y:16,online:true,direction:'up'},
-    {id:1,name:'',color:'#6bdab9',x:18,y:16,online:true,direction:'right'},
-    {id:2,name:'',color:'#ff887e',x:21,y:15,online:true,direction:'down'}
-  ],-1,null,0,[],[],false);
-  const g=canvas.getContext('2d');
-  g.imageSmoothingEnabled=false;
-  g.drawImage(source,130,75,610,515,0,0,canvas.width,canvas.height);
+  const draw=()=>{
+    drawMap(source.getContext('2d'),[
+      {id:0,name:'',color:'#f1b74c',x:16,y:16,online:true,direction:'up'},
+      {id:1,name:'',color:'#6bdab9',x:18,y:16,online:true,direction:'right'},
+      {id:2,name:'',color:'#ff887e',x:21,y:15,online:true,direction:'down'}
+    ],-1,null,0,[],[],false);
+    const g=canvas.getContext('2d');
+    g.imageSmoothingEnabled=false;
+    g.drawImage(source,130,75,610,515,0,0,canvas.width,canvas.height);
+  };
+  draw();
+  Promise.allSettled(sprites.map(sprite=>sprite.decode())).then(draw);
 }
