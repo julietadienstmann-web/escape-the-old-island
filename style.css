@@ -187,7 +187,7 @@ html{scrollbar-gutter:stable}
 
 main:has(>#game:not([hidden])),body:has(#game:not([hidden])) .top{max-width:none;padding-inline:clamp(8px,1.2vw,20px)}
 body:has(#game:not([hidden])) .top{height:42px}
-#game{--guide-width:clamp(240px,20vw,296px);--map-width:max(530px,calc((100dvh - 126px) * 1.44))}
+#game{--guide-width:clamp(240px,20vw,296px);--map-width:max(530px,calc((100dvh - 137px) * 1.44))}
 #game .summary{display:grid;grid-template-columns:minmax(0,1fr) var(--guide-width);gap:.75rem;min-height:3rem;margin-bottom:.28rem}
 #game .summary>div:first-child{justify-self:end;width:min(100%,var(--map-width))}
 #game .summary h2{margin-top:.18rem}
