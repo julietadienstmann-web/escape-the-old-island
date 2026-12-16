@@ -5,6 +5,7 @@ import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=28';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
+import { clues as clueCopy } from './puzzles.mjs?v=28';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
@@ -261,9 +262,12 @@ $('edit-team').onclick=()=>{
   show('Equipe','Editar nome da sala','Use até 24 caracteres. Escolha um nome de jogo, sem dados pessoais.',content);
   input.focus();
 };
+function clueText(id,text){
+  return id==='inspection'?clueCopy.inspection:text;
+}
 function clueList(clues){
   const list=node('ul',undefined,'clue-list');
-  for(const clue of clues)list.append(node('li',clue.text));
+  for(const clue of clues)list.append(node('li',clueText(clue.id,clue.text)));
   return list;
 }
 function link(key,value){
@@ -622,7 +626,7 @@ async function inspect(target=near){
       try{await action('board',{object:target.id});}
       catch(error){message(error.message);dialog.close();}
     },'primary'));
-    show(view.view==='dock'?'Travessia':'Ponto do mapa',view.title,view.text,body);
+    show(view.view==='dock'?'Travessia':'Ponto do mapa',view.title,clueText(target.id,view.text),body);
   }catch(error){message(error.message);}
 }
 function showPuzzle(view){
