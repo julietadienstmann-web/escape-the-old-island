@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=21';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=28';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=31';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -11,6 +11,7 @@ const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
 const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const openingDuration=reduced?1250:7600;
+const seenAdminRounds=new Set();
 const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.room-panel,#controls-help,#briefing-help,#open-ranking');
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
@@ -53,6 +54,8 @@ function entry(next,title=''){
   $('organizer-tools').hidden=next!=='organizer';
   document.querySelector('.entry-stage').scrollTop=0;
   $('guest-join').hidden=!choosingAvatar;
+  $('quick-test').hidden=next!=='solo';
+  $('quick-test-help').hidden=next!=='solo';
   $('invited-room').textContent=title;
   $('join').textContent=next==='solo'?'Iniciar partida':'Entrar na equipe';
   $('lobby-error').textContent='';
@@ -140,7 +143,7 @@ function receive(next){
   const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.deadline,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
-    $('room-name').textContent=next.solo?'Partida individual':next.teamName;
+    $('room-name').textContent=next.practice?'Teste rápido':next.solo?'Partida individual':next.teamName;
     $('leave').textContent=next.admin?'Voltar ao painel':'Sair da sala';
     $('edit-team').hidden=Boolean(next.solo||next.admin)||!['waiting','active'].includes(next.phase);
     $('briefing-help').hidden=next.phase!=='active';
@@ -168,23 +171,30 @@ function receive(next){
       item.append(avatarIcon(p.avatar),node('span',p.name+(p.id===next.you?' (você)':'')));
       return item;
     }));
-    if(!next.admin&&next.phase==='active'&&(last!=='active'||next.solved.length!==lastStage)){
+    if(!next.admin&&!next.practice&&next.phase==='active'&&(last!=='active'||next.solved.length!==lastStage)){
       pendingBrief=next.solved.length;
       if(modalPuzzle&&next.solved.includes(modalPuzzle)&&dialog.open)dialog.close();
       else openPendingBrief();
     }
     if(dialog.open&&modalPuzzle&&next.phase==='active')updatePuzzle?.();
-    if(!next.admin&&finished&&next.phase!==last){
+    if(finished&&next.phase!==last){
       pendingBrief=null;
       endOpening();
-      if(next.phase==='expired'&&!$('game').hidden)playTimeUp();
-      showReport();
+      if(!next.admin){
+        if(next.phase==='expired'&&!$('game').hidden)playTimeUp();
+        showReport();
+      }
     }
   }
 }
 function startOpening(){
-  if(state?.phase!=='active'||state.admin||introStarted||$('game').hidden)return;
+  if(state?.phase!=='active'||state.practice||introStarted||$('game').hidden)return;
   introStarted=true;
+  if(state.admin){
+    const round=state.eventCode+':'+(state.round??1);
+    if(seenAdminRounds.has(round))return;
+    seenAdminRounds.add(round);
+  }
   openingAt=performance.now();
   goal=null;keyHeld=null;near=null;
   if(dialog.open)dialog.close();
@@ -201,18 +211,20 @@ function listen(){
   stream?.close();
   stream=subscribe(receive,status=>{$('connection').textContent=status;});
 }
-async function join(){
+async function join(practice=false){
   $('lobby-error').textContent='';
-  const control=$('join'), back=$('cancel-profile'), label=control.textContent;
-  control.disabled=true;back.disabled=true;control.textContent='Entrando…';
+  const control=practice?$('quick-test'):$('join'), label=control.textContent;
+  const buttons=[$('join'),$('quick-test'),$('cancel-profile')];
+  for(const button of buttons)button.disabled=true;
+  control.textContent='Entrando…';
   prepareMusic();
   try{
     rendered='';
-    if(mode==='solo'){showGame(startSolo(profile()));return;}
+    if(mode==='solo'){showGame(startSolo(profile(),practice));return;}
     const joined=await api('/room',{room:invitedRoom,...profile()});
     showGame(joined);
   }catch(error){$('lobby-error').textContent=error.message;}
-  finally{control.disabled=false;back.disabled=false;control.textContent=label;}
+  finally{for(const button of buttons)button.disabled=false;control.textContent=label;}
 }
 function showGame(joined){
   rendered='';
@@ -221,7 +233,8 @@ function showGame(joined){
   showPoint();
   canvas.focus({preventScroll:true});receive(joined);listen();
 }
-$('join').onclick=join;
+$('join').onclick=()=>join();
+$('quick-test').onclick=()=>join(true);
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 function closeGame(){
   endOpening();
@@ -368,6 +381,7 @@ function board(view){
     }
     const adminButton=button(room.hasAdmin?'Voltar à sala como Admin':'Entrar como Admin',async()=>{
       adminButton.disabled=true;
+      prepareMusic();
       try{showGame(await api('/admin/enter',{room:room.code}));}
       catch(error){$('event-feedback').textContent=error.message;}
       finally{adminButton.disabled=false;}
@@ -674,7 +688,7 @@ function showPuzzle(view){
     const listKey=found.map(clue=>clue.id).join(',');
     if(listKey!==lastClues){clues.replaceChildren(clueList(found));lastClues=listKey;}
     reference.hidden=found.length===0;
-    const progress=missing.length
+    const progress=state?.practice?'Teste rápido: você pode confirmar sem coletar as pistas.':missing.length
       ? 'Para confirmar, leia as pistas que faltam em Pontos do mapa: '+missing.map(id=>objects.find(object=>object.id===id).title).join(', ')+'.'
       : 'As pistas estão prontas. Confira a resposta antes de confirmar.';
     if(note.textContent!==progress)note.textContent=progress;
@@ -683,7 +697,7 @@ function showPuzzle(view){
       choice.disabled=submitting;
     }
     undo.disabled=submitting||!choices.length;
-    submit.disabled=submitting||choices.length!==view.count||missing.length>0;
+    submit.disabled=submitting||choices.length!==view.count||(!state?.practice&&missing.length>0);
     hint.textContent=(state?.hints??[]).some(([id,count])=>id===view.id&&count>0)?'Ver solução':'Pedir dica';
     hint.disabled=asking;
   }
@@ -814,7 +828,10 @@ function frame(t){
   if(opening&&progress===1){
     endOpening();
     dialog.classList.add('opening-brief');
-    openPendingBrief();
+    if(state.admin){
+      show('Rumo ao Poppers 2.0','Boas-vindas à ilha',
+        'Você entrou como Admin para acompanhar a equipe.',null,'Acompanhar sala','primary');
+    }else openPendingBrief();
   }
 }
 requestAnimationFrame(frame);

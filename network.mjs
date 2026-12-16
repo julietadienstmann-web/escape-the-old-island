@@ -1,4 +1,4 @@
-import { createEvent } from './event.mjs?v=28';
+import { createEvent } from './event.mjs?v=31';
 import { roomCode } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 
@@ -110,16 +110,16 @@ function requestLink(code){
 }
 
 const SOLO_ID='solo-player';
-const soloView=state=>({...state,solo:true,eventCode:null,team:null});
+const soloView=(state,practice)=>({...state,solo:true,practice,eventCode:null,team:null});
 
-export function startSolo(profile={}){
+export function startSolo(profile={},practice=false){
   stopSolo();
-  soloEvent=createEvent('solo',1,(_id,state)=>watcher?.update(soloView(state)));
+  soloEvent=createEvent('solo',1,(_id,state)=>watcher?.update(soloView(state,practice)),Date.now,{practice});
   const room=soloEvent.run(null,'/ranking',{},true).rooms[0].code;
   soloEvent.run(SOLO_ID,'/room',{room,...profile});
   soloEvent.run(null,'/event/start',{},true);
   soloTicker=setInterval(()=>soloEvent.tick(),750);
-  return soloView(soloEvent.run(SOLO_ID,'/room',{room}));
+  return soloView(soloEvent.run(SOLO_ID,'/room',{room}),practice);
 }
 export function stopSolo(){
   clearInterval(soloTicker);
