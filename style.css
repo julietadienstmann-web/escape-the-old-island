@@ -168,3 +168,8 @@ html{scrollbar-gutter:stable}
   .event{height:clamp(420px,calc(100dvh - 70px),850px);grid-template-rows:auto 4.25rem auto minmax(0,1fr) 2.65rem}
   .game-grid .sidebar{height:395px}
 }
+
+@media(min-width:781px){
+  #map{width:min(100%,max(320px,calc((100dvh - 317px) * 1.44)));margin-inline:auto}
+}
+.landmarks{top:auto;bottom:100%;box-shadow:0 0 16px #08171b99}
