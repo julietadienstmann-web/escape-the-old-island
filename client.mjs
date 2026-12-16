@@ -718,7 +718,6 @@ function showPuzzle(view){
   const choices=view.ordered?Array(view.count).fill(null):[];
   const names=new Map(view.options.map(([id,label])=>[id,label.split(' · ')[0]]));
   const body=node('div'), row=node('div',undefined,view.ordered?'choices row draggable-choices':'choices row');
-  let dragged=null;
   const selection=node(view.ordered?'ol':'p',undefined,view.ordered?'signal-slots':'selection');
   const required=view.needs??objects.filter(object=>view.missing.includes(object.title)).map(object=>object.id);
   const note=node('p',undefined,'puzzle-progress');
@@ -747,46 +746,69 @@ function showPuzzle(view){
     feedback.textContent='';
     update();
   }
-  function bindDrag(control,choice){
-    control.ondragstart=event=>{
-      dragged=choice();
-      if(!dragged||submitting){event.preventDefault();return;}
-      event.dataTransfer.setData('text/plain',names.get(dragged));
-      event.dataTransfer.effectAllowed='move';
+  function placeSymbol(id,index){
+    const origin=choices.indexOf(id);
+    if(origin===index)return;
+    if(origin!==-1)choices[origin]=choices[index];
+    choices[index]=id;
+    changed();
+  }
+  function bindDrag(control,readSymbol){
+    let drag, ignoreClick=false;
+    const badge=node('span',undefined,'signal-drag-preview');
+    badge.setAttribute('aria-hidden','true');
+    function targetAt(event){
+      const slot=document.elementFromPoint(event.clientX,event.clientY)?.closest('.signal-slots li');
+      return slot?.parentElement===selection?slot:null;
+    }
+    control.addEventListener('click',event=>{
+      if(ignoreClick&&event.detail>0){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },true);
+    control.onpointerdown=event=>{
+      const symbol=readSymbol();
+      if(event.button!==0||!event.isPrimary||!symbol||submitting)return;
+      ignoreClick=false;
+      drag={symbol,pointer:event.pointerId,x:event.clientX,y:event.clientY,active:false};
+      control.setPointerCapture(event.pointerId);
     };
-    control.ondragend=()=>{
-      dragged=null;
+    control.onpointermove=event=>{
+      if(drag?.pointer!==event.pointerId)return;
+      if(!drag.active){
+        if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6)return;
+        drag.active=true;ignoreClick=true;
+        badge.textContent=names.get(drag.symbol);
+        body.append(badge);
+        control.classList.add('dragging');
+      }
+      badge.style.transform='translate('+(event.clientX+12)+'px,'+(event.clientY+12)+'px)';
+      const target=targetAt(event);
+      for(const slot of selection.children)slot.classList.toggle('drag-over',slot===target);
+    };
+    function finish(event,drop){
+      if(drag?.pointer!==event.pointerId)return;
+      if(drag.active&&drop&&!submitting){
+        const target=targetAt(event);
+        if(target)placeSymbol(drag.symbol,Number(target.dataset.slot));
+      }
+      drag=null;
+      badge.remove();
+      control.classList.remove('dragging');
       selection.querySelector('.drag-over')?.classList.remove('drag-over');
-    };
+    }
+    control.onpointerup=event=>finish(event,true);
+    control.onpointercancel=control.onlostpointercapture=event=>finish(event,false);
   }
   if(view.ordered){
     selection.setAttribute('aria-label','Ordem dos símbolos no código');
     for(let index=0;index<view.count;index++){
       const slot=node('li');
+      slot.dataset.slot=index;
       const piece=button('Vazio',()=>{choices[index]=null;changed();},'signal-piece');
       slot.append(node('span',(index+1)+'º símbolo'),piece);
       bindDrag(piece,()=>choices[index]);
-      slot.ondragover=event=>{
-        if(!dragged||submitting)return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect='move';
-        slot.classList.add('drag-over');
-      };
-      slot.ondragleave=event=>{
-        if(!slot.contains(event.relatedTarget))slot.classList.remove('drag-over');
-      };
-      slot.ondrop=event=>{
-        if(!dragged||submitting)return;
-        event.preventDefault();
-        const origin=choices.indexOf(dragged);
-        if(origin!==index){
-          if(origin!==-1)choices[origin]=choices[index];
-          choices[index]=dragged;
-          changed();
-        }
-        dragged=null;
-        slot.classList.remove('drag-over');
-      };
       selection.append(slot);
     }
   }
@@ -796,7 +818,6 @@ function showPuzzle(view){
       for(const [index,slot] of [...selection.children].entries()){
         const piece=slot.querySelector('button'), chosenId=choices[index], name=names.get(chosenId);
         piece.textContent=name??'Vazio';
-        piece.draggable=Boolean(chosenId)&&!submitting;
         piece.disabled=!chosenId||submitting;
         piece.setAttribute('aria-label',(index+1)+'º símbolo: '+(name?name+'. Clique para retirar.':'vazio'));
       }
@@ -830,7 +851,7 @@ function showPuzzle(view){
       changed();
     });
     choice.dataset.choice=id;
-    if(view.ordered){choice.draggable=true;bindDrag(choice,()=>id);}
+    if(view.ordered)bindDrag(choice,()=>id);
     row.append(choice);
   }
   const hints=node('details',undefined,'puzzle-reference');

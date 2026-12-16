@@ -167,8 +167,10 @@ html{scrollbar-gutter:stable}
 .signal-piece{display:block;width:100%;text-align:left;padding:.13rem 0;border:0;background:transparent;color:var(--sand);font-size:.86rem;overflow-wrap:anywhere}
 .signal-piece:hover{background:transparent}
 .signal-piece:disabled{opacity:1;color:var(--muted);pointer-events:none}
-.draggable-choices [draggable=true],.signal-piece[draggable=true]{cursor:grab}
-.draggable-choices [draggable=true]:active,.signal-piece[draggable=true]:active{cursor:grabbing}
+.draggable-choices button,.signal-piece:not(:disabled){touch-action:none;user-select:none;cursor:grab}
+.draggable-choices .dragging,.signal-piece.dragging{cursor:grabbing}
+.signal-drag-preview{position:fixed;top:0;left:0;z-index:2;pointer-events:none;padding:.3rem .5rem;
+  background:var(--mint);border-radius:4px;color:#142c26;font-weight:750;box-shadow:0 4px 12px #08171b99}
 .signal-slots .drag-over{border-color:var(--mint);background:#294b43}
 
 .lobby[data-entry=profile] .lobby-intro{display:none}
