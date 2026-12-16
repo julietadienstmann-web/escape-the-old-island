@@ -608,7 +608,11 @@ canvas.onclick=event=>{
 document.addEventListener('keydown',event=>{
   if(openingAt!==null||!state||dialog.open||event.target.matches('input,textarea,button,summary')||event.ctrlKey||event.metaKey||event.altKey)return;
   const key=event.key.length===1?event.key.toLowerCase():event.key;
-  if(keys[key]){event.preventDefault();keyHeld=key;goal=null;}
+  if(keys[key]){
+    event.preventDefault();
+    keyHeld=key;goal=null;
+    if(!event.repeat&&performance.now()>=nextMove)move(...keys[key]);
+  }
   if(key==='x'&&!event.repeat){event.preventDefault();inspect();}
 });
 document.addEventListener('keyup',event=>{if(keyHeld===event.key||keyHeld===event.key.toLowerCase())keyHeld=null;});
