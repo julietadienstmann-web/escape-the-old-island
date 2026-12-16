@@ -1,16 +1,16 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, FERRY, BOARDING_TILES, distance, objects, walkable } from './world.mjs?v=43';
 import { drawMap } from './art.mjs?v=43';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=43';
-import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=40';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=45';
+import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=45';
+import { ROUND_MINUTES, OPENING_MS } from './round-timing.mjs?v=45';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
-import { clues as clueCopy, puzzles } from './puzzles.mjs?v=35';
+import { clues as clueCopy, puzzles } from './puzzles.mjs?v=45';
 
 const $=id=>document.getElementById(id);
-const canvas=$('map'),g=canvas.getContext('2d');
+const canvas=$('map'),g=canvas.getContext('2d'),clockLabel=$('clock-label');
 const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const openingDuration=reduced?1250:7600;
 const dock=objects.find(object=>object.type==='boat');
 const seenAdminRounds=new Set();
 const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.room-panel,#controls-help,#briefing-help,#open-ranking');
@@ -218,16 +218,19 @@ function receive(next){
 function startOpening(){
   if(state?.phase!=='active'||introStarted||$('game').hidden)return;
   introStarted=true;
+  const remaining=state.started-state.serverTime;
+  if(!(remaining>0))return;
   if(state.admin){
     const round=state.eventCode+':'+(state.round??1);
     if(seenAdminRounds.has(round))return;
     seenAdminRounds.add(round);
   }
-  openingAt=performance.now();
+  const start=performance.now()+remaining-OPENING_MS;
+  openingAt=start;
   goal=null;keyHeld=null;near=null;
   if(dialog.open)dialog.close();
   for(const control of openingControls)control.inert=true;
-  playIntro();
+  playIntro(()=>Math.max(0,(performance.now()-start)/1000));
 }
 function endOpening(){
   if(openingAt===null)return;
@@ -374,7 +377,7 @@ function managePlayer(room,player){
   body.append(controls,error);
   show('Organização','Gerenciar '+player.name,'Sala atual · '+room.name,body,'Cancelar');
 }
-function roomCard(eventCode,room,closed=false){
+function roomCard(eventCode,room,closed=false,opening=false){
   const invite=formatInvite(eventCode,room.code);
   const card=node('article',undefined,'invite-card');
   const header=node('div',undefined,'invite-header');
@@ -383,7 +386,8 @@ function roomCard(eventCode,room,closed=false){
   nameRow.append(title);
   if(!closed)nameRow.append(node('span',room.size+'/5','invite-capacity'));
   const metadata=node('div',undefined,'invite-meta');
-  const phase=closed?'Rodada '+(room.round??1)+' · '+roomPhases[room.phase]:roomPhases[room.phase];
+  const status=opening&&room.phase==='active'?'Abertura':roomPhases[room.phase];
+  const phase=closed?'Rodada '+(room.round??1)+' · '+status:status;
   metadata.append(node('code',invite,'invite-code'),node('span',phase,'invite-phase'));
   const identity=node('div',undefined,'invite-identity');
   identity.append(nameRow,metadata);
@@ -434,6 +438,7 @@ function board(view){
   const archivedRooms=view.rooms.filter(room=>!['active','waiting'].includes(room.phase));
   const title='Rodada '+(view.round??1);
   $('event-status').textContent=view.complete?(view.organizer?title+' encerrada. Você já pode criar salas para a próxima rodada.':'Todas as salas desta rodada terminaram.'):
+    view.opening?'Abertura em andamento. O relógio começa assim que a música terminar.':
     view.started?(view.organizer&&view.durationMinutes?'Rodada em andamento · '+formatMinutes(view.durationMinutes)+' de duração total.':'Rodada em andamento. Os pontos são atualizados durante o jogo.'):
     view.organizer?title+' · Distribua os códigos e inicie quando os grupos estiverem prontos.':'A rodada ainda não começou.';
   if(eventHash===hash)return;
@@ -446,8 +451,8 @@ function board(view){
   $('copy-codes').hidden=!view.organizer||!activeRooms.length;
   $('no-active-rooms').hidden=activeRooms.length>0;
   $('finished-games').hidden=!view.organizer||!archivedRooms.length;
-  if(!previous||previous.code!==view.code||previous.organizer!==view.organizer||JSON.stringify(previous.rooms)!==JSON.stringify(view.rooms)){
-    $('event-rooms').replaceChildren(...(view.organizer?activeRooms.map(room=>roomCard(view.code,room)):[]));
+  if(!previous||previous.code!==view.code||previous.organizer!==view.organizer||previous.opening!==view.opening||JSON.stringify(previous.rooms)!==JSON.stringify(view.rooms)){
+    $('event-rooms').replaceChildren(...(view.organizer?activeRooms.map(room=>roomCard(view.code,room,false,view.opening)):[]));
     $('finished-rooms').replaceChildren(...(view.organizer?archivedRooms.sort((a,b)=>(b.round??1)-(a.round??1)).map(room=>roomCard(view.code,room,true)):[]));
   }
   renderRanking();
@@ -559,7 +564,7 @@ $('extend-event').onclick=()=>{
     }catch(exception){error.textContent=exception.message;}
     finally{confirm.disabled=false;}
   };
-  show('Organização','Estender tempo da rodada','Adicione o mesmo tempo a todas as salas que ainda estão jogando.',body,'Cancelar');
+  show('Organização','Estender tempo da rodada','Os minutos extras serão adicionados ao mesmo tempo em todas as salas que ainda estão na rodada.',body,'Cancelar');
   input.focus();
 };
 $('add-room').onclick=()=>{
@@ -1048,12 +1053,15 @@ function frame(t){
       else{message('Não encontrei um caminho até esse ponto. Tente andar com as setas.');goal=null;}
     }
   }
+  const opening=openingAt!==null;
+  const caption=opening?'Abertura':'Partida';
+  if(clockLabel.textContent!==caption)clockLabel.textContent=caption;
   if(state.phase==='active'||state.phase==='waiting'){
-    const left=state.deadline?Math.max(0,Math.ceil((state.deadline-Date.now()+skew)/1000)):1200;
+    const elapsedThrough=Math.max(state.started??0,Date.now()-skew);
+    const left=state.deadline?Math.max(0,Math.ceil((state.deadline-elapsedThrough)/1000)):ROUND_MINUTES*60;
     $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
   }else if(state.phase==='expired'||state.phase==='left')$('clock').textContent='0:00';
-  const opening=openingAt!==null;
-  const progress=opening?Math.min(1,Math.max(0,(t-openingAt)/openingDuration)):1;
+  const progress=opening?Math.min(1,Math.max(0,(t-openingAt)/OPENING_MS)):1;
   const read=state.notebook.map(clue=>clue.id);
   if(opening&&!reduced){
     const travel=Math.min(1,Math.max(0,(progress-.10)/.80));

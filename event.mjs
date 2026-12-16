@@ -1,9 +1,10 @@
-import { clues, puzzles, validate } from './puzzles.mjs?v=35';
+import { clues, puzzles, validate } from './puzzles.mjs?v=45';
 import { AVATARS, nameKey, safeName } from './names.mjs';
 import { roomCode } from './room-code.mjs';
 import { MAX_PLAYERS, SPAWN, distance, isBoardingTile, objects, walkable } from './world.mjs?v=43';
+import { MINUTE_MS, ROUND_MINUTES, OPENING_MS } from './round-timing.mjs?v=45';
 
-const MINUTE=60_000, ROUND=20*MINUTE;
+const ROUND=ROUND_MINUTES*MINUTE_MS;
 const SCORED_CLUES=new Set(puzzles.flatMap(puzzle=>puzzle.needs));
 const COLORS=['#f1b74c','#6bdab9','#ff887e','#9eb6ff','#eeb1f1'];
 function fail(text){return new Error(text);}
@@ -61,7 +62,8 @@ export function createEvent(code,count,publish,now=Date.now){
     const current=rounds.get(event.round)??[];
     const rankings=[...rounds].map(([number,entries])=>({number,ranking:rankRooms(entries)}));
     return {code:event.code,organizer:event.owner===id,started:event.started!==null,round:event.round,
-      durationMinutes:event.deadline===null?null:(event.deadline-event.started)/MINUTE,
+      opening:event.started!==null&&now()<event.started,
+      durationMinutes:event.deadline===null?null:(event.deadline-event.started)/MINUTE_MS,
       complete:event.started!==null&&current.every(room=>finishedPhase(room.phase)),
       rooms:event.owner===id?[...rooms.values()].map(room=>({
         code:room.code,team:room.team,round:room.round,name:room.teamName,size:room.members.size,phase:room.phase,
@@ -83,7 +85,7 @@ export function createEvent(code,count,publish,now=Date.now){
     return {
       you:player.slot, code:room.code, host:!room.eventCode&&room.host===player.slot,
       eventCode:room.eventCode, round:room.round, team:room.team, teamName:room.teamName, points:points(room), admin:player.admin===true,
-      phase:room.phase, deadline:room.deadline, serverTime:now(), notice:room.notice,
+      phase:room.phase, started:room.started, deadline:room.deadline, serverTime:now(), notice:room.notice,
       solved:[...room.solved],
       players:[...room.members.values(),...(room.admin?[room.admin]:[])].map(p=>({id:p.slot,name:p.name,avatar:p.avatar,admin:p.admin===true,x:p.x,y:p.y,color:p.color,direction:p.direction,online:p.online,boarded:Boolean(p.boarded)})),
       passengers:room.passengers?.map(({slot,name,avatar,color})=>({id:slot,name,avatar,color}))??null,
@@ -102,7 +104,7 @@ export function createEvent(code,count,publish,now=Date.now){
     if(body.action==='start'){
       if(room.eventCode)throw fail('A organização inicia todas as equipes no painel do evento.',403);
       if(room.host!==p.slot||room.phase!=='waiting') throw fail('Apenas quem criou a sala pode iniciar.',403);
-      startRoom(room,now());
+      startRoom(room,now()+OPENING_MS);
       return {};
     }
     if(body.action==='team-name'&&!p.admin){
@@ -113,6 +115,7 @@ export function createEvent(code,count,publish,now=Date.now){
       return {};
     }
     if(room.phase!=='active'&&!p.admin) throw fail('A partida precisa estar em andamento.',409);
+    if(room.phase==='active'&&now()<room.started)throw fail('Aguarde a abertura terminar para jogar.');
     if(body.action==='team-hint'&&!p.admin){
       const puzzle=puzzles.find(item=>item.id===body.object);
       if(!puzzle||(puzzle.id==='cargo'&&!room.solved.has('beacon')))throw fail('Essa etapa ainda não está disponível.');
@@ -298,7 +301,7 @@ export function createEvent(code,count,publish,now=Date.now){
       if(event.started===null){
         const current=[...rooms.values()].filter(room=>room.round===event.round);
         if(!current.some(room=>room.members.size))throw fail('Aguarde pelo menos uma equipe da rodada atual entrar.');
-        event.started=now();event.deadline=event.started+ROUND;
+        event.started=now()+OPENING_MS;event.deadline=event.started+ROUND;
         for(const room of current){startRoom(room,event.started,event.deadline);broadcast(room);}
       }
       return eventState(event,null);
@@ -317,7 +320,7 @@ export function createEvent(code,count,publish,now=Date.now){
     if(cmd==='/event/extend'&&owner){
       if(event.started===null)throw fail('Inicie a rodada para adicionar tempo.');
       if(!Number.isSafeInteger(body.minutes)||body.minutes<=0)throw fail('Informe um número inteiro de minutos, a partir de 1.');
-      const deadline=event.deadline+body.minutes*MINUTE;
+      const deadline=event.deadline+body.minutes*MINUTE_MS;
       if(!Number.isSafeInteger(deadline))throw fail('Informe um número menor de minutos.');
       const time=now();
       const active=[];

@@ -1,5 +1,5 @@
 export const clues = {
-  notice:'A balsa parte em 20 minutos. Primeiro reativem o farol. Depois preparem uma carga de dois volumes para atravessar até o Poppers 2.0. Procurem as pistas nos Pontos do mapa. Quando alguém ler uma pista, toda a equipe pode consultá-la em Pistas deste desafio ao abrir o enigma correspondente.',
+  notice:'A balsa parte quando o relógio chegar a zero. Primeiro reativem o farol. Depois preparem uma carga de dois volumes para atravessar até o Poppers 2.0. Procurem as pistas nos Pontos do mapa. Quando alguém ler uma pista, toda a equipe pode consultá-la em Pistas deste desafio ao abrir o enigma correspondente.',
   log:'No código do painel, o símbolo Bússola aparece antes do símbolo Onda.',
   lookout:'No código do painel, o símbolo Lua vem logo depois do símbolo Onda, sem outro símbolo entre os dois.',
   radio:'No painel, o símbolo Farol ocupa a quarta e última posição do código.',

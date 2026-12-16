@@ -41,7 +41,7 @@ function getRecording(track){
   return recordings.get(track);
 }
 
-async function playMusic(track){
+async function playMusic(track,offset=()=>0){
   if(!context||request)return;
   const token=Symbol();
   request=token;
@@ -49,16 +49,18 @@ async function playMusic(track){
   try{
     const audio=await getRecording(track);
     if(request!==token||context.state!=='running'||playing)return;
+    const skip=offset();
+    if(skip>=audio.duration)return;
     const source=context.createBufferSource();
     source.buffer=audio;source.connect(volume);
     source.onended=()=>{if(playing===source)playing=null;source.disconnect();};
-    playing=source;source.start();
+    playing=source;source.start(0,skip);
   }catch{
     if(request===token)request=null;
   }
 }
 
-export function playIntro(){return playMusic('intro');}
+export function playIntro(offset){return playMusic('intro',offset);}
 export function playTimeUp(){
   stopMusic();
   return playMusic('timeUp');
