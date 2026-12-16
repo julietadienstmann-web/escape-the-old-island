@@ -52,7 +52,7 @@ export function createEvent(code,count,publish,now=Date.now){
   function advance(room,time=now()){
     if(room.phase==='active'&&time>=room.deadline){
       room.phase='expired';room.ended=time;
-      room.notice='A balsa saiu na hora prevista. Abram o relatório para rever as soluções e encerrar a missão.';
+      room.notice='O tempo acabou. A balsa partiu e os pontos foram mantidos.';
       return true;
     }
     return false;

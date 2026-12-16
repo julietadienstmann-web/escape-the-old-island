@@ -238,3 +238,6 @@ html{scrollbar-gutter:stable}
 @media(prefers-reduced-motion:reduce){
   #panel.opening-brief[open],#panel.opening-brief[open]::backdrop{animation:none}
 }
+
+.finish-score{color:var(--mint);font-weight:750}
+#panel-content details+button,#panel-content details+button+button{margin-top:.65rem}

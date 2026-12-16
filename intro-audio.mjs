@@ -1,7 +1,9 @@
 const preference='escape-island.music-muted';
 const AudioEngine=window.AudioContext??window.webkitAudioContext;
 const buttons=[...document.querySelectorAll('[data-music-toggle]')];
-let muted=false, context, volume, recording, playing, request=null;
+const tracks={intro:'./poppers-abertura.wav?v=16',timeUp:'./poppers-tempo-esgotado.wav'};
+const recordings=new Map();
+let muted=false, context, volume, playing, request=null;
 
 try{muted=localStorage.getItem(preference)==='yes';}catch{}
 
@@ -13,7 +15,7 @@ function updateButtons(){
   }
 }
 
-export function prepareIntro(){
+export function prepareMusic(){
   if(!AudioEngine)return;
   try{
     if(!context){
@@ -23,42 +25,46 @@ export function prepareIntro(){
       volume.connect(context.destination);
     }
     context.resume().catch(()=>{});
-    getRecording();
+    for(const track of Object.keys(tracks))getRecording(track);
   }catch{}
 }
 
-function getRecording(){
-  if(!recording){
-    recording=fetch(new URL('./poppers-abertura.wav?v=16',import.meta.url))
-      .then(response=>{
-        if(!response.ok)throw Error('A música de abertura está indisponível.');
-        return response.arrayBuffer();
-      }).then(bytes=>context.decodeAudioData(bytes));
-    const load=recording;
-    load.catch(()=>{if(recording===load)recording=null;});
+function getRecording(track){
+  if(!recordings.has(track)){
+    const load=fetch(new URL(tracks[track],import.meta.url)).then(response=>{
+      if(!response.ok)throw Error('Não foi possível carregar a música.');
+      return response.arrayBuffer();
+    }).then(bytes=>context.decodeAudioData(bytes));
+    recordings.set(track,load);
+    load.catch(()=>{if(recordings.get(track)===load)recordings.delete(track);});
   }
-  return recording;
+  return recordings.get(track);
 }
 
-export async function playIntro(){
+async function playMusic(track){
   if(!context||request)return;
   const token=Symbol();
   request=token;
-  const load=getRecording();
 
   try{
-    const audio=await load;
+    const audio=await getRecording(track);
     if(request!==token||context.state!=='running'||playing)return;
     const source=context.createBufferSource();
     source.buffer=audio;source.connect(volume);
     source.onended=()=>{if(playing===source)playing=null;source.disconnect();};
     playing=source;source.start();
   }catch{
-    if(recording===load)recording=null;
+    if(request===token)request=null;
   }
 }
 
-export function stopIntro(){
+export function playIntro(){return playMusic('intro');}
+export function playTimeUp(){
+  stopMusic();
+  return playMusic('timeUp');
+}
+
+export function stopMusic(){
   request=null;
   if(playing){playing.stop();playing=null;}
 }
@@ -72,4 +78,4 @@ for(const button of buttons){
   };
 }
 updateButtons();
-window.addEventListener('pagehide',stopIntro);
+window.addEventListener('pagehide',stopMusic);

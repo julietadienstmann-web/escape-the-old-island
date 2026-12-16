@@ -1,8 +1,8 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=14';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=15';
-import { prepareIntro, playIntro, stopIntro } from './intro-audio.mjs?v=16';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=18';
+import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 
@@ -161,7 +161,12 @@ function receive(next){
       if(modalPuzzle&&next.solved.includes(modalPuzzle)&&dialog.open)dialog.close();
       else openPendingBrief();
     }
-    if(!next.admin&&finished&&next.phase!==last){pendingBrief=null;endOpening();showReport();}
+    if(!next.admin&&finished&&next.phase!==last){
+      pendingBrief=null;
+      endOpening();
+      if(next.phase==='expired'&&!$('game').hidden)playTimeUp();
+      showReport();
+    }
   }
 }
 function startOpening(){
@@ -177,7 +182,7 @@ function endOpening(){
   if(openingAt===null)return;
   openingAt=null;
   for(const control of openingControls)control.inert=false;
-  stopIntro();
+  stopMusic();
 }
 function listen(){
   stream?.close();
@@ -186,7 +191,7 @@ function listen(){
 async function join(){
   $('lobby-error').textContent='';
   $('join').disabled=true;
-  prepareIntro();
+  prepareMusic();
   try{
     rendered='';
     if(mode==='solo'){showGame(startSolo(profile()));return;}
@@ -205,7 +210,7 @@ $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 function closeGame(){
   endOpening();
-  stopIntro();
+  stopMusic();
   stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
   if(dialog.open)dialog.close();
   $('game').hidden=true;$('connection').textContent='';
@@ -471,16 +476,22 @@ dialog.addEventListener('close',()=>{
   openPendingBrief();
 });
 function showReport(){
-  const won=state.phase==='won';
+  const won=state.phase==='won', expired=state.phase==='expired';
   const body=node('div');
-  if(!won)for(const [i,answer] of state.solutions.entries()) body.append(node('p',(i+1)+'. '+answer));
-  body.append(node('p',state.points+(state.solo?' pontos na partida solo.':' pontos para a equipe.')));
+  body.append(node('p',state.points+(state.solo?' pontos na partida solo.':' pontos para a equipe.'),'finish-score'));
   body.append(node('p','O que do nosso jeito de trabalhar merece atravessar com a gente?'));
+  if(state.solutions.length){
+    const answers=node('details');
+    answers.append(node('summary','Conferir as soluções'),listSteps(state.solutions));
+    body.append(answers);
+  }
   if(state.eventCode)body.append(button('Ver ranking do evento',()=>{
     dialog.close();openEvent(state.eventCode);
   }));
-  show('Diário da travessia',won?'Bem-vindos ao Poppers 2.0':'A maré virou',
-    won?'O sinal chegou à balsa, a carga passou na inspeção e a equipe atravessou junta.':state.notice,body);
+  const title=won?'Bem-vindos ao Poppers 2.0':expired?'O tempo acabou':'Travessia encerrada';
+  const message=won?'O sinal chegou à balsa, a carga passou na inspeção e a equipe atravessou junta.':
+    expired?'A balsa partiu e a rodada terminou. O tempo acabou só aqui no jogo. A gente tem o que precisa para seguir rumo ao Poppers 2.0.':state.notice;
+  show('Diário da travessia',title,message,body);
 }
 $('report').onclick=showReport;
 
@@ -489,7 +500,7 @@ async function inspect(target=near){
   const room=state.code;
   try{
     const view=await action('inspect',{object:target.id});
-    if(state?.code!==room)return;
+    if(state?.code!==room||(state.phase!=='active'&&!state.admin))return;
     if(view.view==='puzzle'){showPuzzle(view);return;}
     const body=node('div');
     if(view.view==='dock')body.append(button(state.solo?'Embarcar':'Embarcar com a equipe',async()=>{
