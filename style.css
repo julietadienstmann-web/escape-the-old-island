@@ -328,4 +328,5 @@ html{scrollbar-gutter:stable}
 .missing-clues ul{margin:.55rem 0 0;padding:0;list-style:none;display:grid;gap:.35rem}
 .missing-clues button{width:100%;display:flex;align-items:center;justify-content:space-between;
   gap:.5rem;text-align:left;color:var(--text);border-color:#826944;padding:.38rem .55rem}
-.missing-clues button::after{content:"→";color:var(--sand)}
+.missing-clues button::after{content:"";width:.45rem;height:.45rem;flex:none;
+  border-top:2px solid var(--sand);border-right:2px solid var(--sand);transform:rotate(45deg)}
