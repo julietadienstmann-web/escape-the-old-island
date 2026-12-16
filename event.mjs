@@ -1,5 +1,6 @@
 import { clues, puzzles, validate } from './puzzles.mjs';
 import { AVATARS, nameKey, safeName } from './names.mjs';
+import { roomCode } from './room-code.mjs';
 import { MAX_PLAYERS, SPAWN, distance, objects, walkable } from './world.mjs';
 
 const MINUTE=60_000, ROUND=20*MINUTE;
@@ -14,7 +15,7 @@ export function createEvent(code,count,publish,now=Date.now){
   const ADMIN_ID=Symbol('organizer');
   function makeRoom(eventCode=null,team=null){
     let code;
-    do{code=crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase();}while(rooms.has(code));
+    do{code=roomCode(5);}while(rooms.has(code));
     const room={code,eventCode,team,teamName:'Equipe '+team,played:false,admin:null,phase:'waiting',deadline:null,started:null,ended:null,lastScoreAt:null,host:0,
       created:now(),members:new Map(),read:new Set(),solved:new Set(),hints:new Map(),
       notice:eventCode?'A organização iniciará todas as ilhas ao mesmo tempo.':'Compartilhe o código e espere sua equipe chegar.'};
@@ -221,6 +222,13 @@ export function createEvent(code,count,publish,now=Date.now){
       const result=roomAction(body,adminRoom,adminRoom.admin);
       broadcast(adminRoom);
       return result;
+    }
+    if(cmd==='/room/preview'&&!owner){
+      const room=rooms.get(body.room);
+      if(!room)throw fail('Código de sala não encontrado.');
+      if(advance(room)||['expired','won','left'].includes(room.phase))throw fail('A partida desta sala já terminou.');
+      if(room.members.size>=MAX_PLAYERS&&!room.members.has(id))throw fail('A sala já tem cinco pessoas.');
+      return {name:room.teamName, size:room.members.size};
     }
     if(cmd==='/room'&&!owner)return join(id,body.room,body);
     if(cmd==='/room/leave'&&!owner){

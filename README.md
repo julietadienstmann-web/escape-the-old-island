@@ -1,9 +1,9 @@
 # Escape The Old Island — Rumo ao Poppers 2.0
 
-Escape room cooperativo de navegador. O painel cria ilhas independentes com até cinco jogadores por ilha. A opção **Adicionar sala** gera mais convites antes ou durante a rodada. As salas incluídas depois da largada usam o tempo restante do mesmo evento. Para 30 pessoas, use seis ilhas. Todos veem o mesmo mapa da sua equipe, com um avatar por navegador.
+Escape room cooperativo de navegador. O painel cria ilhas independentes com até cinco jogadores por ilha. A opção **Adicionar sala** gera mais códigos antes ou durante a rodada. As salas incluídas depois da largada usam o tempo restante do mesmo evento. Para 30 pessoas, use seis ilhas. Todos veem o mesmo mapa da sua equipe, com um avatar por navegador.
 
-1. Na tela inicial, escolha seis salas e clique em **Criar evento**.
-2. Mantenha a aba do painel aberta. Copie um convite por equipe e compartilhe cada código com seu grupo.
+1. Abra o arquivo reservado da organização. No painel, escolha seis salas e clique em **Criar evento**.
+2. Mantenha a aba do painel aberta. Copie os códigos das salas e distribua um por equipe. A pessoa abre a página pública, escolhe **Entrar no jogo**, digita o código, confirma o nome da equipe, escolhe avatar e apelido e entra.
 3. O painel mostra quem entrou, a ocupação de cada sala e o estado da rodada. Quando os grupos estiverem prontos, clique em **Iniciar todas as salas**. A rodada dura até 20 minutos.
 4. Use **Entrar como Admin** para acompanhar uma sala, mesmo com cinco jogadores. O seu avatar está identificado como **ADMIN**. Você pode caminhar e ler pistas sem interferir no diário nem na pontuação. **Voltar ao painel** encerra a visita.
 5. Use **Copiar link do ranking** para acompanhar os pontos ou **Copiar resultados** para guardar o placar.
@@ -12,14 +12,14 @@ A pontuação dá 10 por pista inédita de um enigma, 100 pelo farol, 100 pela c
 
 ## Jogar sozinho
 
-Na tela inicial, escolha **Jogar sozinho**. Os dois enigmas, o mapa e os 20 minutos são os mesmos. As pistas entram no seu diário e o resultado aparece ao final. Briefings aparecem ao iniciar, ao liberar a carga e antes do embarque. Use **Ver a missão atual** para reler as instruções e **Pontos do mapa** para ir aos marcos. A partida solo fica nesta aba, sem convite e sem conexão com o serviço de salas. O placar de um evento inclui as pontuações das equipes que entraram pelos convites do painel.
+Na tela inicial, escolha **Jogar sozinho**. Os dois enigmas, o mapa e os 20 minutos são os mesmos. As pistas entram no seu diário e o resultado aparece ao final. A tela de boas-vindas explica a missão. A tela **Como jogar** ensina os controles e pode ser reaberta pelo painel na partida. Novas instruções aparecem ao liberar a carga e antes do embarque. Use **Ver a missão atual** para reler as instruções e **Pontos do mapa** para ir aos marcos. A partida solo fica nesta aba, sem convite e sem conexão com o serviço de salas. O placar de um evento inclui as pontuações das equipes que entraram pelos códigos de sala.
 
 ## Dados e conexão
 
-A versão pública permite um apelido de jogo (até 12 letras) e um nome de equipe (até 24 caracteres), com validação e filtro de termos reservados ou ofensivos. A lista de apelidos aparece na própria sala e no painel de quem organiza. O ranking mostra apenas nomes de equipes e resultados. O jogo dispensa cadastro. **Sair da sala** libera a vaga daquele participante. Convites usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
+A versão pública permite um apelido de jogo (até 12 letras) e um nome de equipe (até 24 caracteres), com validação e filtro de termos reservados ou ofensivos. A lista de apelidos aparece na própria sala e no painel de quem organiza. O ranking mostra apenas nomes de equipes e resultados. O jogo dispensa cadastro. **Sair da sala** libera a vaga daquele participante. Os códigos de sala usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
 
 O total de conexões simultâneas na prática depende do navegador, do computador e da rede da organização. Para eventos maiores, faça um teste com o público esperado.
 
-A página estática usa GitHub Pages. O PeerJS sinaliza as conexões WebRTC. A sinalização e a conexão processam identificadores de sessão e informações de rede. Participantes convidados devem tratar o link da sala como um convite compartilhável. O placar confia no navegador da organização. Não inclua nomes, e-mails ou outros dados pessoais ao compartilhar o jogo.
+A página estática usa GitHub Pages. O PeerJS sinaliza as conexões WebRTC. A sinalização e a conexão processam identificadores de sessão e informações de rede. Participantes convidados devem tratar o código da sua sala como um convite compartilhável. O placar confia no navegador da organização. Não inclua nomes, e-mails ou outros dados pessoais ao compartilhar o jogo.
 
 Mapa e roteiro originais. Avatares de [Arslan Eren / Pixemith](https://arslaneren-dev.itch.io/free-top-down-rpg-characters), licença [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). PeerJS 1.5.5 distribuído sob a licença incluída em `vendor/PEERJS-LICENSE.txt`.

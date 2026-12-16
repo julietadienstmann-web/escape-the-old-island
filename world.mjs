@@ -11,7 +11,7 @@ export const objects = [
   { id:'beacon', x:11, y:6, title:'Painel do farol', type:'beacon', challenge:0 },
   { id:'manifest', x:17, y:11, title:'Manifesto da balsa', type:'book' },
   { id:'inspection', x:9, y:17, title:'Posto de inspeção', type:'board' },
-  { id:'cargo', x:24, y:16, title:'Carregamento', type:'crate', challenge:1 },
+  { id:'cargo', x:24, y:16, title:'Galpão de carregamento', type:'crate', challenge:1 },
   { id:'dock', ...DOCK, title:'Embarcar para o Poppers 2.0', type:'boat' }
 ];
 

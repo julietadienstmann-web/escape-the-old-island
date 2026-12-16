@@ -99,3 +99,5 @@ th{font-size:.82rem;color:var(--muted)}
 .admin-chip{color:#172423;background:#f1dc95;padding:0 .3rem;border-radius:3px;font-size:.7rem}
 .invite-card .crew{min-height:2rem}
 .invite-card small{font-size:.76rem}
+
+#player-entry,#guest-join>.row,#room-entry>.row{margin-top:1rem}#room-entry-code{max-width:17rem;text-transform:uppercase}.invite-code{font-size:1.05rem;letter-spacing:.07em;color:var(--text,#fff)}

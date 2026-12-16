@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=7">
+<link rel="stylesheet" href="./style.css?v=8">
 <header class="top"><span class="brand"><i></i> POPPERS 2.0</span><span id="connection" role="status"></span></header>
 <main>
 <section id="lobby" class="lobby">
@@ -16,22 +16,30 @@
     <h1>Escape The<br>Old Island</h1>
     <h2>Rumo ao Poppers 2.0</h2>
     <p>A última balsa precisa do sinal do farol e de uma carga aprovada. Reúnam sua equipe e preparem a travessia em até 20 minutos.</p>
-    <fieldset class="profile">
+    <div id="player-entry" class="row">
+      <button id="enter-game" class="primary">Entrar no jogo</button>
+      <button id="play-solo">Jogar sozinho</button>
+    </div>
+    <form id="room-entry" class="join" hidden>
+      <label for="room-entry-code">Código da sala</label>
+      <input id="room-entry-code" maxlength="30" autocomplete="off" spellcheck="false" placeholder="ABCD2345-XY346" required>
+      <div class="row"><button id="find-room" type="submit" class="primary">Continuar</button><button type="button" id="cancel-entry">Voltar</button></div>
+    </form>
+    <div id="guest-join" hidden>
+      <h3 id="invited-room"></h3>
+      <fieldset class="profile">
       <legend>Seu avatar</legend>
       <div id="avatar-picker" class="avatar-picker" aria-label="Escolha seu avatar"></div>
       <label for="nick">Apelido (opcional)</label>
       <input id="nick" maxlength="12" autocomplete="off" placeholder="Ex.: Maré" aria-describedby="nick-note">
       <small id="nick-note">Até 12 letras. Use um apelido de jogo e evite dados pessoais.</small>
-    </fieldset>
-    <div id="guest-join" hidden>
-      <p id="invited-room" class="kicker"></p>
-      <button id="join" class="primary">Entrar na equipe</button>
+      </fieldset>
+      <div class="row"><button id="join" class="primary">Entrar na equipe</button><button id="cancel-profile">Voltar</button></div>
     </div>
-    <button id="play-solo" class="primary">Jogar sozinho</button>
-    <div id="organizer-tools" class="join">
+    <div id="organizer-tools" class="join" hidden>
       <label for="team-count">Quantidade de salas (até 5 pessoas por sala)</label>
       <div class="row"><input id="team-count" type="number" min="1" step="1" value="6"><button id="create-event" class="primary">Criar evento</button></div>
-      <p class="status">Abra os convites em abas separadas. Mantenha o painel aberto durante a rodada.</p>
+      <p class="status">Distribua o código de cada sala após criar o evento. Mantenha o painel aberto durante a rodada.</p>
     </div>
     <p id="lobby-error" class="status" role="status"></p>
   </div>
@@ -41,14 +49,14 @@
   <p id="event-status" class="status" role="status"></p>
   <div class="row event-actions">
     <button id="event-start" class="primary" hidden>Iniciar todas as salas</button>
-    <button id="add-room" hidden>Adicionar sala</button>
+    <button id="add-room" hidden>Adicionar sala</button><button id="copy-codes" hidden>Copiar todos os códigos</button>
     <button id="ranking-copy">Copiar link do ranking</button>
     <button id="scores-copy" hidden>Copiar resultados</button>
   </div>
   <section id="team-invites" class="panel" hidden><h3>Salas e participantes</h3><div id="event-rooms" class="event-rooms"></div></section>
   <section class="panel">
     <h3>Ranking por equipe</h3>
-    <p class="status">10 pts por pista do enigma · 100 por desafio · 50 pelo embarque · empate decidido pelo tempo até a última pontuação</p>
+    <p class="status">10 pts por pista do enigma · 100 por desafio · 50 pelo embarque. Entre as equipes que embarcarem, vence quem embarcar primeiro. Em empate de pontos, vale quem chegou à pontuação antes.</p>
     <div class="table-wrap"><table><thead><tr><th scope="col">Posição</th><th scope="col">Equipe</th><th scope="col">Pontos</th><th scope="col">Tempo</th><th scope="col">Situação</th></tr></thead><tbody id="event-ranking"></tbody></table></div>
     <p id="no-ranking" class="status">O ranking aparece quando uma equipe entra.</p>
   </section>
@@ -64,9 +72,10 @@
       <details class="landmark-panel"><summary>Pontos do mapa</summary><div id="landmarks" class="landmarks"></div></details>
     </div>
     <aside class="sidebar">
-      <section class="panel"><div class="kicker" id="room-kind">Sala online</div><div class="room-row"><strong id="room-code"></strong><button id="invite">Copiar convite</button></div><small id="copy-status" role="status"></small><ul id="crew" class="crew"></ul><button id="edit-team" class="quiet" hidden>Editar nome da equipe</button><button id="start" class="primary" hidden>Começar partida</button></section>
+      <section class="panel"><div class="kicker" id="room-kind">Sala online</div><div class="room-row"><strong id="room-code"></strong><button id="invite">Copiar código</button></div><small id="copy-status" role="status"></small><ul id="crew" class="crew"></ul><button id="edit-team" class="quiet" hidden>Editar nome da equipe</button><button id="start" class="primary" hidden>Começar partida</button></section>
       <section class="panel"><h3>Diário de bordo</h3><p id="empty">As pistas lidas pela equipe serão registradas aqui.</p><div id="notebook"></div></section>
       <p id="room-points" class="kicker"></p>
+      <button id="controls-help" class="quiet">Como jogar</button>
       <button id="briefing-help" class="quiet" hidden>Ver a missão atual</button>
       <button id="open-ranking" hidden>Ver ranking do evento</button>
       <button id="report" hidden>Ver relatório da travessia</button>
@@ -77,5 +86,5 @@
 </main>
 <dialog id="panel" aria-labelledby="dialog-title"><section id="panel-content"></section></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=7"></script>
+<script type="module" src="./client.mjs?v=8"></script>
 </html>

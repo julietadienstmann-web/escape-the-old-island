@@ -1,7 +1,9 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs';
 import { drawCover, drawMap } from './art.mjs?v=7';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=7';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=8';
+import { formatInvite, parseInvite } from './room-code.mjs';
+import { canOrganize } from './organizer-access.mjs';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
@@ -14,12 +16,12 @@ const briefings=[
   {
     title:'Acendam o farol',
     intro:'A balsa aguarda um sinal de quatro símbolos. O protocolo ficou espalhado pela ilha.',
-    steps:['Leiam o diário do faroleiro, a placa do mirante e a mensagem da casa de rádio.','Juntem as três pistas e acionem o painel do farol.'],
+    steps:['No menu Pontos do mapa, procure o Diário do faroleiro, a Placa do mirante e a Casa de rádio. Cada local dá uma informação sobre a ordem dos sinais.','Com as três pistas no Diário de bordo, vá ao Painel do farol e selecione os quatro símbolos na ordem que descobriu.'],
     first:'Explorar a ilha'
   },{
     title:'Preparem a carga',
     intro:'A luz acendeu. A balsa só aceita dois volumes autorizados para a travessia.',
-    steps:['Leiam o manifesto e a lista do posto de inspeção.','Cruzem as regras com as opções no galpão e selecionem a carga.'],
+    steps:['Procure o Manifesto da balsa para saber o peso e o tipo de carga permitidos. Consulte o Posto de inspeção para saber quais caixas podem viajar.','Vá ao Galpão de carregamento. Confira as duas pistas no Diário de bordo e selecione as duas caixas que cumprem todas as regras.'],
     first:'Procurar as pistas'
   },{
     title:'A balsa está pronta',
@@ -30,12 +32,35 @@ const briefings=[
 ];
 drawCover($('cover'));
 const query=new URL(location.href).searchParams;
-const invitedRoom=query.get('ilha');
-const invitedEvent=query.get('evento');
-$('guest-join').hidden=!invitedRoom;
-$('organizer-tools').hidden=Boolean(invitedRoom);
-$('play-solo').hidden=Boolean(invitedRoom);
-if(invitedRoom)$('invited-room').textContent='Convite da sala '+invitedRoom.slice(0,12);
+let invitedRoom=query.get('ilha'), invitedEvent=query.get('evento');
+let mode='home', welcomeSeen=false;
+canOrganize().then(allowed=>{$('organizer-tools').hidden=!allowed;});
+if(invitedRoom&&invitedEvent)entry('group','Sala '+invitedRoom);
+function entry(next,title=''){
+  mode=next;
+  $('player-entry').hidden=next!=='home';
+  $('room-entry').hidden=next!=='code';
+  $('guest-join').hidden=!['solo','group'].includes(next);
+  $('invited-room').textContent=title;
+  $('join').textContent=next==='solo'?'Iniciar partida':'Entrar na equipe';
+  $('lobby-error').textContent='';
+}
+$('enter-game').onclick=()=>{entry('code');$('room-entry-code').focus();};
+$('play-solo').onclick=()=>entry('solo','Partida individual');
+$('cancel-entry').onclick=$('cancel-profile').onclick=()=>entry('home');
+$('room-entry').onsubmit=async event=>{
+  event.preventDefault();
+  const control=$('find-room');
+  control.disabled=true;
+  $('lobby-error').textContent='';
+  try{
+    const invite=parseInvite($('room-entry-code').value);
+    const preview=await rpc('/room/preview',{room:invite.room},invite.event);
+    invitedEvent=invite.event;invitedRoom=invite.room;
+    entry('group',preview.name);
+  }catch(error){$('lobby-error').textContent=error.message;}
+  finally{control.disabled=false;}
+};
 function message(text){$('game-status').textContent=text;}
 function node(tag,text,klass){
   const el=document.createElement(tag);
@@ -80,7 +105,7 @@ function receive(next){
   const hash=JSON.stringify([next.phase,next.you,next.admin,next.teamName,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
-    $('room-code').textContent=next.solo?'Solo':next.code;
+    $('room-code').textContent=next.solo?'Solo':formatInvite(next.eventCode,next.code);
     $('room-kind').textContent=next.solo?'Partida individual':next.admin?'Modo Admin · observação':'Sala online';
     $('leave').textContent=next.admin?'Voltar ao painel':'Sair da sala';
     $('invite').hidden=Boolean(next.solo||next.admin);
@@ -129,6 +154,7 @@ async function join(){
   $('join').disabled=true;
   try{
     rendered='';
+    if(mode==='solo'){showGame(startSolo(profile()));return;}
     const joined=await api('/room',{room:invitedRoom,...profile()});
     showGame(joined);
   }catch(error){$('lobby-error').textContent=error.message;}
@@ -137,14 +163,9 @@ async function join(){
 function showGame(joined){
   rendered='';
   stopEvent();$('lobby').hidden=true;$('game').hidden=false;
-  pendingBrief=null;
+  pendingBrief=null;welcomeSeen=false;
   canvas.focus({preventScroll:true});receive(joined);listen();
 }
-$('play-solo').onclick=()=>{
-  $('lobby-error').textContent='';
-  try{showGame(startSolo(profile()));}
-  catch(error){$('lobby-error').textContent=error.message;}
-};
 $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 $('leave').onclick=async()=>{
@@ -162,7 +183,7 @@ $('leave').onclick=async()=>{
   if(dialog.open)dialog.close();
   $('game').hidden=true;$('connection').textContent='';
   if(leaving.admin)openEvent(leaving.eventCode);
-  else {$('lobby').hidden=false;$('lobby-error').textContent=warning;}
+  else {$('lobby').hidden=false;entry('home');$('lobby-error').textContent=warning;}
 };
 $('edit-team').onclick=()=>{
   const content=node('div');
@@ -182,20 +203,15 @@ $('edit-team').onclick=()=>{
   input.focus();
 };
 $('invite').onclick=async()=>{
-  const invite=invitation(state.eventCode,state.code);
-  try{await navigator.clipboard.writeText(invite.href);$('copy-status').textContent='Link copiado.';}
-  catch{$('copy-status').textContent=invite.href;}
+  const invite=formatInvite(state.eventCode,state.code);
+  try{await navigator.clipboard.writeText(invite);$('copy-status').textContent='Código copiado.';}
+  catch{$('copy-status').textContent=invite;}
 };
 function link(key,value){
   const url=new URL(location.href);
   url.search='';
   url.hash='';
   url.searchParams.set(key,value);
-  return url;
-}
-function invitation(event,room){
-  const url=link('evento',event);
-  url.searchParams.set('ilha',room);
   return url;
 }
 async function copyText(value,success){
@@ -215,16 +231,16 @@ function board(view){
   eventHash=hash;
   $('event-title').textContent=view.complete?'Ranking final':'Painel do evento';
   $('event-status').textContent=view.complete?'Todas as salas terminaram.':
-    view.started?'Rodada em andamento. Os pontos são atualizados durante o jogo.':'Distribua os convites e inicie a rodada quando as equipes estiverem prontas.';
+    view.started?'Rodada em andamento. Os pontos são atualizados durante o jogo.':'Distribua os códigos das salas e inicie a rodada quando as equipes estiverem prontas.';
   $('event-start').hidden=!view.organizer||view.started;
   $('add-room').hidden=!view.organizer||view.complete;
   $('team-invites').hidden=!view.organizer;
+  $('copy-codes').hidden=!view.organizer;
   $('scores-copy').hidden=!view.ranking.length;
   $('event-rooms').replaceChildren(...view.rooms.map(room=>{
-    const invite=invitation(view.code,room.code);
+    const invite=formatInvite(view.code,room.code);
     const card=node('div',undefined,'invite-card');
-    const anchor=node('a',room.name+' · '+room.size+'/5');
-    anchor.href=invite.href;anchor.target='_blank';anchor.rel='noopener noreferrer';
+    const title=node('strong',room.name+' · '+room.size+'/5');
     const roster=node('ul',undefined,'crew');
     if(!room.roster.length)roster.append(node('li','Aguardando participantes','status'));
     for(const player of room.roster){
@@ -238,13 +254,13 @@ function board(view){
       catch(error){$('event-feedback').textContent=error.message;}
       finally{adminButton.disabled=false;}
     },'quiet');
-    card.append(anchor,node('small',roomPhases[room.phase]),roster,button('Copiar convite',()=>copyText(invite.href,'Convite de '+room.name+' copiado.')),adminButton);
+    card.append(title,node('code',invite,'invite-code'),node('small',roomPhases[room.phase]),roster,button('Copiar código',()=>copyText(invite,'Código de '+room.name+' copiado.')),adminButton);
     return card;
   }));
   $('no-ranking').hidden=view.ranking.length>0;
   $('event-ranking').replaceChildren(...view.ranking.map(row=>{
     const tr=node('tr');
-    const elapsed=row.elapsed===null?'—':Math.floor(row.elapsed/60000)+':'+String(Math.floor(row.elapsed/1000)%60).padStart(2,'0');
+    const elapsed=row.elapsed===null?'—':Math.floor(row.elapsed/60000)+':'+String(Math.floor(row.elapsed/1000)%60).padStart(2,'0')+'.'+String(row.elapsed%1000).padStart(3,'0');
     for(const data of [row.rank+'º',row.name,row.points,elapsed,roomPhases[row.phase]])tr.append(node('td',String(data)));
     return tr;
   }));
@@ -269,7 +285,7 @@ function openEvent(code,seed){
   $('event-title').textContent='Painel do evento';
   $('event-status').textContent='Carregando ranking…';
   $('event-feedback').textContent='';
-  $('event-start').hidden=true;$('add-room').hidden=true;$('team-invites').hidden=true;$('scores-copy').hidden=true;
+  $('event-start').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('scores-copy').hidden=true;
   $('event-ranking').replaceChildren();$('no-ranking').hidden=true;
   if(seed)board(seed);
   else refreshEvent(sequence);
@@ -294,10 +310,11 @@ $('add-room').onclick=async()=>{
   try{
     const result=await api('/event/room',{event:eventCode});
     board(result);
-    $('event-feedback').textContent='Equipe '+result.rooms.length+' criada. O convite está na lista.';
+    $('event-feedback').textContent='Equipe '+result.rooms.length+' criada. O código está na lista.';
   }catch(error){$('event-feedback').textContent=error.message;}
   finally{control.disabled=false;}
 };
+$('copy-codes').onclick=()=>copyText(eventView.rooms.map(room=>room.name+' · '+formatInvite(eventView.code,room.code)).join('\n'),'Códigos copiados.');
 $('ranking-copy').onclick=()=>copyText(link('evento',eventCode).href,'Link do ranking copiado.');
 $('scores-copy').onclick=()=>copyText(eventView.ranking.map(row=>
   row.rank+'º · '+row.name+' · '+row.points+' pts').join('\n'),'Resultados copiados.');
@@ -308,33 +325,46 @@ $('event-back').onclick=()=>{
 };
 $('open-ranking').onclick=()=>openEvent(state.eventCode);
 if(invitedEvent&&!invitedRoom)openEvent(invitedEvent);
-function show(label,title,copy,body,returnText='Voltar ao mapa',returnStyle='quiet'){
+function show(label,title,copy,body,returnText='Voltar ao mapa',returnStyle='quiet',next){
   const section=$('panel-content');
   section.replaceChildren(node('div',label,'kicker'),node('h2',title),node('p',copy));
   section.children[1].id='dialog-title';
   if(body)section.append(body);
-  section.append(button(returnText,()=>dialog.close(),returnStyle));
+  section.append(button(returnText,typeof next==='function'?next:()=>dialog.close(),returnStyle));
   if(!dialog.open)dialog.showModal();
   keyHeld=null;goal=null;
 }
+function listSteps(items){
+  const list=node('ol');
+  list.append(...items.map(text=>node('li',text)));
+  return list;
+}
+function showControls(initial=false){
+  const body=listSteps([
+    'Ande com as setas ou WASD. Você também pode clicar no mapa ou escolher um destino em Pontos do mapa.',
+    'Ao chegar perto de uma placa, um livro ou uma máquina, aperte X ou clique em Interagir.',
+    'Comece pelo Aviso de embarque, perto de onde você aparece. Depois procure as três pistas do farol.',
+    'As pistas ficam no Diário de bordo. Em equipe, basta uma pessoa ler para todos poderem consultar.'
+  ]);
+  show('Guia da ilha','Como jogar','O relógio corre durante a rodada. Use Ver a missão atual para consultar os próximos passos.',body,
+    initial?'Explorar a ilha':'Voltar ao mapa',initial?'primary':'quiet');
+}
+function showWelcome(){
+  show('Rumo ao Poppers 2.0','Boas-vindas à ilha',
+    'A última balsa parte em 20 minutos. Para chegar ao Poppers 2.0, você precisa religar o farol, liberar duas caixas para a travessia e chegar ao cais a tempo.',
+    null,'Como jogar','primary',()=>showControls(true));
+}
 function showBriefing(step){
   const phase=briefings[step];
-  const intro=state.solo?['Leia o diário do faroleiro, a placa do mirante e a mensagem da casa de rádio.','Junte as três pistas e acione o painel do farol.']:phase.steps;
-  const body=node('div',undefined,'briefing');
-  const steps=node('ol');
-  steps.append(...(state.solo&&step===0?intro:phase.steps).map(text=>node('li',text)));
-  body.append(steps);
-  if(step===0){
-    body.append(node('p','Use setas ou WASD para andar. Ao se aproximar de um objeto, aperte X para interagir. Você também pode escolher um destino em Pontos do mapa.','status'));
-    body.append(node('p','Seu tempo começa quando a rodada é iniciada e continua enquanto você lê o briefing.','status'));
-  }
-  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,body,phase.first,'primary');
+  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(phase.steps),phase.first,'primary');
 }
 function openPendingBrief(){
   if(pendingBrief===null||dialog.open||!state||state.phase!=='active'||$('game').hidden)return;
   const step=pendingBrief;pendingBrief=null;
-  showBriefing(step);
+  if(step===0&&!welcomeSeen){welcomeSeen=true;showWelcome();}
+  else showBriefing(step);
 }
+$('controls-help').onclick=()=>showControls();
 $('briefing-help').onclick=()=>{if(state?.phase==='active')showBriefing(state.solved.length);};
 dialog.addEventListener('close',()=>{
   modalPuzzle=null;keyHeld=null;
@@ -371,7 +401,7 @@ async function inspect(target=near){
 function showPuzzle(view){
   const choices=[], body=node('div'), row=node('div',undefined,'choices row');
   const selection=node('p',undefined,'selection');
-  const note=node('p',view.missing.length?'Ainda faltam pistas: '+view.missing.join(', ')+'.':'Leiam as anotações da equipe no diário.');
+  const note=node('p',view.missing.length?'Ainda faltam pistas: '+view.missing.join(', ')+'. Abra Pontos do mapa para encontrar esses locais.':'Todas as pistas estão no Diário de bordo. Consulte o diário para montar a resposta.');
   const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
   const controls=node('div',undefined,'row');
   const undo=button('Limpar seleção',()=>{choices.length=0;update();});
@@ -405,6 +435,12 @@ function showPuzzle(view){
     choice.dataset.choice=id;row.append(choice);
   }
   update();controls.append(submit,undo,hint);body.append(note,row,selection,controls,feedback);
+  if(state.notebook.length){
+    const reference=node('details',undefined,'puzzle-reference');
+    reference.append(node('summary','Consultar pistas do Diário de bordo'));
+    for(const clue of state.notebook)reference.append(node('strong',clue.title),node('p',clue.text));
+    body.append(reference);
+  }
   modalPuzzle=view.id;show('Desafio da ilha',view.title,view.text,body);
 }
 

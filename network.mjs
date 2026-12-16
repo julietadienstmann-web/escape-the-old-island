@@ -1,6 +1,8 @@
-import { createEvent } from './event.mjs?v=7';
+import { createEvent } from './event.mjs?v=8';
+import { roomCode } from './room-code.mjs';
+import { canOrganize } from './organizer-access.mjs';
 
-const eventID = /^[a-f0-9]{32}$/;
+const eventID = /^(?:[A-HJ-NP-Z2-9]{8}|[a-f0-9]{32})$/;
 const SOURCE = '0.peerjs.com';
 let peer, link, connecting, host, currentEvent, watcher, ticker;
 let soloEvent, soloTicker;
@@ -49,10 +51,11 @@ function hostGuest(connection){
 }
 
 async function create(body){
+  if(!await canOrganize())throw Error('Abra o link reservado da organização.');
   if(host)return host.run(null,'/ranking',{},true);
   if(peer)throw Error('Abra a página inicial em outra aba para organizar um novo evento.');
   if(!Number.isSafeInteger(body.count)||body.count<1)throw Error('Informe um número inteiro de salas, a partir de 1.');
-  currentEvent=crypto.randomUUID().replaceAll('-','');
+  currentEvent=roomCode(8);
   peer=await openPeer('old-island-'+currentEvent);
   host=createEvent(currentEvent,body.count,(id,state)=>{
     if(id===null){watcher?.update(state);return;}
@@ -66,10 +69,11 @@ async function create(body){
 }
 
 function requestLink(code){
-  if(!eventID.test(code??''))return Promise.reject(Error('Abra o convite da equipe ou o link do ranking.'));
+  if(!eventID.test(code??''))return Promise.reject(Error('Informe o código de sala ou abra o link do ranking.'));
   if(link?.open&&currentEvent===code)return Promise.resolve(link);
   if(connecting&&currentEvent===code)return connecting;
-  if(peer&&currentEvent!==code)return Promise.reject(Error('Abra o convite em uma nova aba.'));
+  if(connecting)return connecting.catch(()=>{}).then(()=>requestLink(code));
+  if(link&&currentEvent!==code)link.close();
   currentEvent=code;
   connecting=(async()=>{
     peer??=await openPeer('old-island-player-'+crypto.randomUUID());
@@ -82,7 +86,7 @@ function requestLink(code){
         reject(Error('A conexão com a sala foi encerrada.'));
         if(link!==channel)return;
         link=null;
-        for(const callback of pending.values())callback({error:'Conexão interrompida. Reabra o convite para voltar.'});
+        for(const callback of pending.values())callback({error:'Conexão interrompida. Volte à página inicial e digite o código novamente.'});
         pending.clear();
         watcher?.status('Conexão interrompida');
       });
