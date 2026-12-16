@@ -1,5 +1,5 @@
 export const clues = {
-  notice:'A balsa parte em 20 minutos. Primeiro reativem o farol. Depois preparem uma carga de dois volumes para atravessar até o Poppers 2.0. Procurem as pistas nos Pontos do mapa. Quando alguém ler uma pista, ela aparece no Diário de bordo de toda a equipe.',
+  notice:'A balsa parte em 20 minutos. Primeiro reativem o farol. Depois preparem uma carga de dois volumes para atravessar até o Poppers 2.0. Procurem as pistas nos Pontos do mapa. Quando alguém ler uma pista, toda a equipe pode consultá-la em Pistas deste desafio ao abrir o enigma correspondente.',
   log:'No código do painel, o símbolo Bússola aparece antes do símbolo Onda.',
   lookout:'No código do painel, o símbolo Lua vem logo depois do símbolo Onda, sem outro símbolo entre os dois.',
   radio:'No painel, o símbolo Farol ocupa a quarta e última posição do código.',
@@ -31,5 +31,5 @@ export function validate(puzzle, input){
   if(matches) return '';
   if(puzzle.id==='cargo'&&input.includes('atlas')) return 'O Atlas aparece no posto de inspeção. Confiram se a liberação dele ainda vale.';
   if(puzzle.id==='cargo'&&input.includes('logbook')&&input.includes('battery')) return 'O peso da carga passa do limite do manifesto.';
-  return 'A combinação ainda não atende às pistas. Comparem as anotações do diário de bordo.';
+  return 'A combinação ainda não atende às pistas. Revejam as pistas deste desafio.';
 }

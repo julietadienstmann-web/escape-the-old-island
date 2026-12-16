@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=21';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=23';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=27';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
 const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const openingDuration=reduced?1250:7600;
-const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.room-panel,.journal-panel,#controls-help,#briefing-help,#open-ranking');
+const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.room-panel,#controls-help,#briefing-help,#open-ranking');
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
 let state, stream, near, selectedPoint, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
@@ -19,12 +19,12 @@ const briefings=[
   {
     title:'Acendam o farol',
     intro:'Para acender o farol, monte um código de quatro símbolos. Cada pista ajuda a descobrir a posição de um símbolo no código.',
-    steps:['No menu Pontos do mapa, procure o Diário do faroleiro, a Placa do mirante e a Casa de rádio. Cada local dá uma instrução sobre a ordem dos símbolos.','Com as três pistas no Diário de bordo, vá ao Painel do farol. Clique no primeiro símbolo do código, depois no segundo, no terceiro e no quarto.'],
+    steps:['No menu Pontos do mapa, procure o Diário do faroleiro, a Placa do mirante e a Casa de rádio. Cada local dá uma instrução sobre a ordem dos símbolos.','Vá ao Painel do farol. Abra Pistas deste desafio e selecione os quatro símbolos na ordem do código.'],
     first:'Explorar a ilha'
   },{
     title:'Preparem a carga',
     intro:'A luz acendeu. A balsa só aceita dois volumes autorizados para a travessia.',
-    steps:['Procure o Manifesto da balsa para saber o peso e o tipo de carga permitidos. Consulte o Posto de inspeção para saber quais caixas podem viajar.','Vá ao Galpão de carregamento. Confira as duas pistas no Diário de bordo e selecione as duas caixas que cumprem todas as regras.'],
+    steps:['Procure o Manifesto da balsa para saber o peso e o tipo de carga permitidos. Consulte o Posto de inspeção para saber quais caixas podem viajar.','Vá ao Galpão de carregamento. Abra Pistas deste desafio e selecione as duas caixas que cumprem todas as regras.'],
     first:'Procurar as pistas'
   },{
     title:'A balsa está pronta',
@@ -167,9 +167,6 @@ function receive(next){
       item.append(avatarIcon(p.avatar),node('span',p.name+(p.id===next.you?' (você)':'')));
       return item;
     }));
-    const count=next.notebook.length;
-    $('notebook-count').textContent=count===0?'Nenhuma pista coletada':count===1?'1 pista coletada':count+' pistas coletadas';
-    $('open-notebook').disabled=count===0;
     if(!next.admin&&next.phase==='active'&&(last!=='active'||next.solved.length!==lastStage)){
       pendingBrief=next.solved.length;
       if(modalPuzzle&&next.solved.includes(modalPuzzle)&&dialog.open)dialog.close();
@@ -269,10 +266,6 @@ function clueList(clues){
   for(const clue of clues)list.append(node('li',clue.text));
   return list;
 }
-$('open-notebook').onclick=()=>{
-  if(!state?.notebook.length)return;
-  show('Pistas coletadas','Diário de bordo','Consulte aqui as pistas que já foram lidas.',clueList(state.notebook));
-};
 function link(key,value){
   const url=new URL(location.href);
   url.search='';
@@ -567,7 +560,7 @@ function showControls(initial=false){
     'Para andar, use as setas do teclado ou as teclas W, A, S e D. Você também pode usar as setas abaixo do mapa ou clicar no chão da ilha.',
     'Em Pontos do mapa, clique em um lugar para ver o que fazer. Escolha Ir até o local para o avatar caminhar até lá e abrir a pista ao chegar.',
     'Se chegar por conta própria, aperte X ou clique no aviso sobre o mapa. Comece pelo Aviso de embarque.',
-    'As pistas lidas por qualquer pessoa da equipe ficam no Diário de bordo.'
+    'Quando alguém da equipe lê uma pista, todos podem consultá-la em Pistas deste desafio, dentro do enigma.'
   ]);
   show('Guia da ilha','Como jogar','Use Missão atual para ver qual é o próximo objetivo.',body,
     initial?'Explorar a ilha':'Voltar ao mapa',initial?'primary':'quiet');
