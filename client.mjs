@@ -446,9 +446,10 @@ function showControls(initial=false){
     initial?'Explorar a ilha':'Voltar ao mapa',initial?'primary':'quiet');
 }
 function showWelcome(){
+  const mission=node('p','A última balsa sai em 20 minutos. Reativem o farol, usem as pistas para escolher as duas caixas e cheguem ao cais antes da partida.');
   show('Rumo ao Poppers 2.0','Boas-vindas à ilha',
-    'A última balsa parte em 20 minutos. Para chegar ao Poppers 2.0, você precisa religar o farol, liberar duas caixas para a travessia e chegar ao cais a tempo.',
-    null,'Como jogar','primary',()=>showControls(true));
+    'Nesta ilha ficaram registros e ferramentas do jeito como trabalhamos até aqui. A balsa só tem espaço para duas caixas. O que faz sentido levar para o Poppers 2.0?',
+    mission,'Como jogar','primary',()=>showControls(true));
 }
 function showBriefing(step){
   const phase=briefings[step];
