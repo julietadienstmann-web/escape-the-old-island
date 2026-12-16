@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs';
 import { drawCover, drawMap } from './art.mjs?v=7';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=8';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=9';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 
@@ -100,9 +100,25 @@ function profile(){
 }
 const roomPhases={waiting:'Aguardando',active:'Jogando',expired:'Tempo esgotado',won:'Embarcou',left:'Equipe desistiu'};
 function receive(next){
-  const last=state?.phase, lastStage=state?.solved.length;
+  if(next.removed){
+    stopEvent();
+    closeGame();
+    $('lobby').hidden=false;
+    entry('home');
+    $('lobby-error').textContent='A organização removeu você deste evento.';
+    return;
+  }
+  const transferred=state&&state.code!==next.code;
+  const last=transferred?null:state?.phase, lastStage=transferred?null:state?.solved.length;
+  if(transferred){
+    stopEvent();
+    $('game').hidden=false;
+    goal=null;keyHeld=null;near=null;pendingBrief=null;
+    if(dialog.open)dialog.close();
+    canvas.focus({preventScroll:true});
+  }
   state=next;skew=Date.now()-next.serverTime;
-  const hash=JSON.stringify([next.phase,next.you,next.admin,next.teamName,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
+  const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
     $('room-code').textContent=next.solo?'Solo':formatInvite(next.eventCode,next.code);
@@ -116,7 +132,7 @@ function receive(next){
     $('objective').textContent=next.phase==='waiting'?'Aguardando a equipe':
       next.phase==='won'?'Chegada ao Poppers 2.0':next.phase==='expired'||next.phase==='left'?'Fim do turno':
       next.solved.length===0?'Reativem o farol':next.solved.length===1?'Preparem a carga':'Reúnam-se no cais';
-    message(next.notice);
+    message(transferred?'A organização moveu você para '+next.teamName+'.':next.notice);
     $('start').hidden=!(next.host&&next.phase==='waiting');
     const finished=['won','expired','left'].includes(next.phase);
     $('report').hidden=!finished||next.admin;
@@ -168,6 +184,11 @@ function showGame(joined){
 }
 $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
+function closeGame(){
+  stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
+  if(dialog.open)dialog.close();
+  $('game').hidden=true;$('connection').textContent='';
+}
 $('leave').onclick=async()=>{
   const leaving=state;
   if(!leaving)return;
@@ -179,9 +200,7 @@ $('leave').onclick=async()=>{
     else if(!leaving.solo)await api('/room/leave',{room:leaving.code});
   }catch(error){warning=error.message;}
   finally{control.disabled=false;}
-  stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
-  if(dialog.open)dialog.close();
-  $('game').hidden=true;$('connection').textContent='';
+  closeGame();
   if(leaving.admin)openEvent(leaving.eventCode);
   else {$('lobby').hidden=false;entry('home');$('lobby-error').textContent=warning;}
 };
@@ -224,6 +243,53 @@ function stopEvent(){
   eventCode=null;eventHash='';
   $('event').hidden=true;
 }
+function managePlayer(room,player){
+  const body=node('div');
+  const error=node('p',undefined,'status');error.setAttribute('role','status');
+  const controls=node('div',undefined,'row');
+  let busy=false;
+  async function apply(command,extra,feedback){
+    if(busy)return;
+    busy=true;
+    for(const control of controls.children)control.disabled=true;
+    try{
+      board(await api(command,{room:room.code,player:player.id,...extra}));
+      dialog.close();
+      $('event-feedback').textContent=feedback;
+    }catch(exception){
+      error.textContent=exception.message;
+      for(const control of controls.children)control.disabled=false;
+    }finally{busy=false;}
+  }
+  const options=eventView.rooms.filter(candidate=>candidate.code!==room.code&&candidate.size<5&&['waiting','active'].includes(candidate.phase));
+  if(player.online&&options.length){
+    const label=node('label','Sala de destino');label.htmlFor='move-destination';
+    const select=node('select');select.id='move-destination';
+    for(const option of options){
+      const choice=node('option',option.name+' · '+option.size+'/5');
+      choice.value=option.code;
+      select.append(choice);
+    }
+    body.append(label,select);
+    controls.append(button('Mover participante',()=>{
+      const target=options.find(option=>option.code===select.value);
+      apply('/admin/transfer',{destination:target.code},player.name+' agora está em '+target.name+'.');
+    },'primary'));
+  }else{
+    body.append(node('p',player.online?'Nenhuma outra sala tem vaga disponível.':'A pessoa precisa estar conectada para mudar de sala.'));
+  }
+  const remove=button('Remover do evento',()=>{
+    if(remove.dataset.confirm!=='yes'){
+      remove.dataset.confirm='yes';remove.textContent='Confirmar remoção';
+      error.textContent='A pessoa voltará à tela inicial e a vaga será liberada.';
+      return;
+    }
+    apply('/admin/remove',{},player.name+' foi removido do evento.');
+  },'remove-player');
+  controls.append(remove);
+  body.append(controls,error);
+  show('Organização','Gerenciar '+player.name,'Sala atual · '+room.name,body,'Cancelar');
+}
 function board(view){
   eventView=view;
   const hash=JSON.stringify(view);
@@ -246,6 +312,9 @@ function board(view){
     for(const player of room.roster){
       const item=node('li',undefined,player.online?'crew-item':'crew-item offline');
       item.append(avatarIcon(player.avatar),node('span',player.name+(player.online?'':' · offline')));
+      const manage=button('Gerenciar',()=>managePlayer(room,player),'roster-manage');
+      manage.setAttribute('aria-label','Gerenciar '+player.name+' em '+room.name);
+      item.append(manage);
       roster.append(item);
     }
     const adminButton=button(room.hasAdmin?'Voltar à sala como Admin':'Entrar como Admin',async()=>{
@@ -387,8 +456,10 @@ $('report').onclick=showReport;
 
 async function inspect(target=near){
   if(!target||!state||dialog.open||(state.phase!=='active'&&!state.admin))return;
+  const room=state.code;
   try{
     const view=await action('inspect',{object:target.id});
+    if(state?.code!==room)return;
     if(view.view==='puzzle'){showPuzzle(view);return;}
     const body=node('div');
     if(view.view==='dock')body.append(button(state.solo?'Embarcar':'Embarcar com a equipe',async()=>{

@@ -10,7 +10,7 @@ function fail(text){return new Error(text);}
 
 export function createEvent(code,count,publish,now=Date.now){
   const rooms=new Map(), memberships=new Map();
-  const calls=new Map();
+  const calls=new Map(), removed=new Set();
   let adminRoom=null;
   const ADMIN_ID=Symbol('organizer');
   function makeRoom(eventCode=null,team=null){
@@ -46,7 +46,7 @@ export function createEvent(code,count,publish,now=Date.now){
     return {code:event.code,organizer:event.owner===id,started:Boolean(event.started),
       complete:Boolean(event.started)&&entries.every(room=>['expired','won','left'].includes(room.phase)),
       rooms:event.owner===id?entries.map(room=>({code:room.code,team:room.team,name:room.teamName,size:room.members.size,
-        phase:room.phase,roster:[...room.members.values()].map(p=>({name:p.name,avatar:p.avatar,online:p.online})),
+        phase:room.phase,roster:[...room.members.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,online:p.online})),
         hasAdmin:Boolean(room.admin)})):[],ranking};
   }
   function advance(room,time=now()){
@@ -149,6 +149,7 @@ export function createEvent(code,count,publish,now=Date.now){
   const event={code,owner:null,started:null,codes:Array.from({length:count},(_,i)=>makeRoom(code,i+1).code)};
 
   function join(id,roomCode,profile){
+    if(removed.has(id))throw fail('A organização removeu você deste evento.');
     const room=rooms.get(roomCode);
     if(!room)throw fail('Abra o convite da sua equipe.');
     const existing=room.members.get(id);
@@ -196,6 +197,34 @@ export function createEvent(code,count,publish,now=Date.now){
     broadcast(room);
     return {};
   }
+  function managePlayer(body,remove){
+    const source=rooms.get(body.room);
+    const player=source?.members.get(body.player);
+    if(!player)throw fail('Essa pessoa já saiu ou mudou de sala.');
+    if(remove){
+      removed.add(player.id);
+      leave(player.id,source);
+      if(player.online)publish(player.id,{removed:true});
+      return eventState(event,null);
+    }
+    if(!player.online)throw fail('A pessoa precisa estar conectada para mudar de sala.');
+    const target=rooms.get(body.destination);
+    if(!target||target===source)throw fail('Escolha outra sala.');
+    if(advance(target))broadcast(target);
+    if(!['waiting','active'].includes(target.phase))throw fail('A sala de destino já terminou a partida.');
+    if(target.members.size>=MAX_PLAYERS)throw fail('A sala de destino já tem cinco pessoas.');
+    if([...target.members.values()].some(other=>nameKey(other.name)===nameKey(player.name))){
+      throw fail('Já há uma pessoa com esse apelido na sala de destino.');
+    }
+    const used=new Set([...target.members.values()].map(other=>other.slot));
+    const slot=COLORS.findIndex((_,index)=>!used.has(index));
+    leave(player.id,source);
+    target.members.set(player.id,{...player,slot,...SPAWN,color:COLORS[slot],direction:'down',lastStep:-Infinity});
+    memberships.set(player.id,target.code);
+    if(target.phase==='active')target.played=true;
+    broadcast(target);
+    return eventState(event,null);
+  }
   function run(id,cmd,body,owner=false){
     if(cmd==='/ranking')return eventState(event,owner?null:'guest');
     if(cmd==='/event/room'&&owner){
@@ -215,6 +244,8 @@ export function createEvent(code,count,publish,now=Date.now){
       return eventState(event,null);
     }
     if(!body||typeof body!=='object'||Array.isArray(body))throw fail('Pedido inválido.');
+    if(cmd==='/admin/remove'&&owner)return managePlayer(body,true);
+    if(cmd==='/admin/transfer'&&owner)return managePlayer(body,false);
     if(cmd==='/admin/enter'&&owner)return adminEnter(body.room);
     if(cmd==='/admin/leave'&&owner){adminExit();return {};}
     if(cmd==='/admin/action'&&owner){
@@ -224,6 +255,7 @@ export function createEvent(code,count,publish,now=Date.now){
       return result;
     }
     if(cmd==='/room/preview'&&!owner){
+      if(removed.has(id))throw fail('A organização removeu você deste evento.');
       const room=rooms.get(body.room);
       if(!room)throw fail('Código de sala não encontrado.');
       if(advance(room)||['expired','won','left'].includes(room.phase))throw fail('A partida desta sala já terminou.');

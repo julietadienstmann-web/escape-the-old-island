@@ -101,3 +101,9 @@ th{font-size:.82rem;color:var(--muted)}
 .invite-card small{font-size:.76rem}
 
 #player-entry,#guest-join>.row,#room-entry>.row{margin-top:1rem}#room-entry-code{max-width:17rem;text-transform:uppercase}.invite-code{font-size:1.05rem;letter-spacing:.07em;color:var(--text,#fff)}
+
+.poppers-logo{display:block;width:clamp(112px,24vw,170px);height:auto;margin-bottom:.9rem}
+.roster-manage{margin-left:auto}
+.invite-card .crew-item>span:nth-child(2){overflow-wrap:anywhere}
+#move-destination{max-width:100%;background:#0f2023;color:var(--text);border:1px solid #678388;font:inherit;padding:.45rem}
+.remove-player{color:#ffccbb;border-color:#be8b7e}
