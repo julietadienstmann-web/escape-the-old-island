@@ -7,7 +7,8 @@ Escape room cooperativo de navegador. O painel cria ilhas independentes com até
 3. O painel mostra quem entrou, a ocupação de cada sala e o estado da rodada. Quando os grupos estiverem prontos, clique em **Iniciar todas as salas**. A rodada começa com 20 minutos. Durante a partida, use **Estender tempo** para acrescentar minutos em todas as salas em andamento.
 4. Use **Entrar como Admin** para acompanhar uma sala, mesmo com cinco jogadores. O seu avatar está identificado como **ADMIN**. Você pode caminhar e ler pistas sem interferir no diário nem na pontuação. **Voltar ao painel** encerra a visita.
 5. Use **Gerenciar** ao lado de um participante para movê-lo a uma sala aberta com vaga ou removê-lo do evento. Avatar e apelido acompanham a pessoa na troca. As pistas e a pontuação ficam na equipe que as conquistou.
-6. Use **Copiar link do ranking** para acompanhar os pontos ou **Copiar resultados** para guardar o placar.
+6. Quando as salas terminarem, consulte nome, código e participantes em **Partidas encerradas**. Clique em **Criar salas** para preparar outra rodada na mesma aba. Cada rodada tem seu próprio ranking.
+7. Use **Copiar link do ranking** para acompanhar os pontos ou **Copiar resultados** para guardar o placar.
 
 A pontuação dá 10 por pista inédita de um enigma, 100 pelo farol, 100 pela carga e 50 pelo embarque. A pontuação máxima é de 300. Pontos parciais permanecem no ranking quando o tempo acaba. A primeira equipe a atingir a última pontuação ganha o desempate entre equipes com o mesmo total. Para testar localmente, sirva esta pasta por HTTP, por exemplo com `python3 -m http.server 8080`, e abra duas abas ou navegadores distintos.
 

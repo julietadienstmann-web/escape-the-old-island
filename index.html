@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=21">
+<link rel="stylesheet" href="./style.css?v=23">
 <header class="top"><span class="brand"><img src="./poppers2.png" width="854" height="660" alt="">POPPERS 2.0</span><div class="top-tools"><span id="connection" role="status"></span><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></div></header>
 <main>
 <section id="lobby" class="lobby">
@@ -50,19 +50,20 @@
   </div>
 </section>
 <section id="event" class="event" hidden>
-  <div class="summary"><div><span class="kicker">Escape The Old Island</span><h2 id="event-title">Painel do evento</h2></div><button id="event-back">Voltar</button></div>
+  <div class="summary"><div><span class="kicker">Escape The Old Island</span><h2 id="event-title">Painel da organização</h2></div><button id="event-back">Voltar</button></div>
   <p id="event-status" class="status" role="status"></p>
   <div class="row event-actions">
     <button id="event-start" class="primary" hidden>Iniciar todas as salas</button>
     <button id="extend-event" hidden>Estender tempo</button>
-    <button id="add-room" hidden>Adicionar sala</button><button id="copy-codes" hidden>Copiar todos os códigos</button>
+    <button id="add-room" hidden>Criar salas</button><button id="copy-codes" hidden>Copiar códigos da rodada</button>
     <button id="ranking-copy">Copiar link do ranking</button>
     <button id="scores-copy" hidden>Copiar resultados</button>
   </div>
   <div class="event-content">
-  <section id="team-invites" class="panel" hidden><h3>Salas e participantes</h3><div id="event-rooms" class="event-rooms"></div></section>
+  <section id="team-invites" class="panel" hidden><h3>Salas da rodada</h3><p id="no-active-rooms" class="status" hidden>Use Criar salas para preparar a próxima rodada.</p><div id="event-rooms" class="event-rooms"></div></section>
+  <section id="finished-games" class="panel" hidden><h3>Partidas encerradas</h3><div id="finished-rooms" class="event-rooms"></div></section>
   <section class="panel">
-    <h3>Ranking por equipe</h3>
+    <div class="ranking-heading"><h3>Ranking por equipe</h3><label id="ranking-round-label" for="ranking-round" hidden>Rodada <select id="ranking-round"></select></label></div>
     <p class="status">10 pts por pista do enigma · 100 por desafio · 50 pelo embarque. Entre as equipes que embarcarem, vence quem embarcar primeiro. Em empate de pontos, vale quem chegou à pontuação antes.</p>
     <div class="table-wrap"><table><thead><tr><th scope="col">Posição</th><th scope="col">Equipe e integrantes</th><th scope="col">Pontos</th><th scope="col">Tempo</th><th scope="col">Situação</th></tr></thead><tbody id="event-ranking"></tbody></table></div>
     <p id="no-ranking" class="status">O ranking aparece quando uma equipe entra.</p>
@@ -113,5 +114,5 @@
 </main>
 <dialog id="panel" aria-labelledby="dialog-title" aria-describedby="dialog-copy"><button type="button" id="close-panel" class="quiet close-panel" aria-label="Fechar janela" title="Fechar janela">×</button><section id="panel-content"></section><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=22"></script>
+<script type="module" src="./client.mjs?v=23"></script>
 </html>

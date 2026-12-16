@@ -1,4 +1,4 @@
-import { createEvent } from './event.mjs?v=22';
+import { createEvent } from './event.mjs?v=23';
 import { roomCode } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 
@@ -59,7 +59,7 @@ function hostGuest(connection){
 
 async function create(body){
   if(!await canOrganize())throw Error('Abra o link reservado da organização.');
-  if(host)return host.run(null,'/ranking',{},true);
+  if(host)return host.run(null,'/event/rooms',body,true);
   if(peer)throw Error('Abra a página inicial em outra aba para organizar um novo evento.');
   if(!Number.isSafeInteger(body.count)||body.count<1)throw Error('Informe um número inteiro de salas, a partir de 1.');
   currentEvent=roomCode(8);

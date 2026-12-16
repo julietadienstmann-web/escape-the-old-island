@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=21';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=22';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=23';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -14,7 +14,7 @@ const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.r
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
 let state, stream, near, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
-let eventView, eventCode, eventHash='', eventTimer, eventSequence=0, pendingBrief=null, chosenAvatar=AVATARS[0];
+let eventView, eventCode, eventHash='', eventTimer, eventSequence=0, rankingRound, pendingBrief=null, chosenAvatar=AVATARS[0];
 const briefings=[
   {
     title:'Acendam o farol',
@@ -329,19 +329,22 @@ function managePlayer(room,player){
 function board(view){
   eventView=view;
   const hash=JSON.stringify(view);
-  $('event-status').textContent=view.complete?'Todas as salas terminaram.':
+  const activeRooms=view.rooms.filter(room=>['active','waiting'].includes(room.phase));
+  const archivedRooms=view.rooms.filter(room=>!['active','waiting'].includes(room.phase));
+  const title='Rodada '+(view.round??1);
+  $('event-status').textContent=view.complete?(view.organizer?title+' encerrada. Você já pode criar salas para a próxima rodada.':'Todas as salas desta rodada terminaram.'):
     view.started?(view.organizer&&view.durationMinutes?'Rodada em andamento · '+formatMinutes(view.durationMinutes)+' de duração total.':'Rodada em andamento. Os pontos são atualizados durante o jogo.'):
-    view.organizer?'Distribua os códigos e inicie a rodada quando os grupos estiverem prontos.':'A rodada ainda não começou.';
+    view.organizer?title+' · Distribua os códigos e inicie quando os grupos estiverem prontos.':'A rodada ainda não começou.';
   if(eventHash===hash)return;
   eventHash=hash;
-  $('event-title').textContent=view.complete?'Ranking final':view.organizer?'Painel do evento':'Ranking do evento';
+  $('event-title').textContent=view.organizer?'Painel da organização':view.complete?'Ranking final':'Ranking do evento';
   $('event-start').hidden=!view.organizer||view.started;
   $('extend-event').hidden=!view.organizer||!view.started||view.complete||!view.rooms.some(room=>room.phase==='active');
-  $('add-room').hidden=!view.organizer||view.complete;
+  $('add-room').hidden=!view.organizer;
   $('team-invites').hidden=!view.organizer;
-  $('copy-codes').hidden=!view.organizer;
-  $('scores-copy').hidden=!view.ranking.length;
-  $('event-rooms').replaceChildren(...view.rooms.map(room=>{
+  $('copy-codes').hidden=!view.organizer||!activeRooms.length;
+  $('no-active-rooms').hidden=activeRooms.length>0;
+  $('event-rooms').replaceChildren(...activeRooms.map(room=>{
     const invite=formatInvite(view.code,room.code);
     const card=node('div',undefined,'invite-card');
     const title=node('strong',room.name+' · '+room.size+'/5');
@@ -364,8 +367,41 @@ function board(view){
     card.append(title,node('code',invite,'invite-code'),node('small',roomPhases[room.phase]),roster,button('Copiar código',()=>copyText(invite,'Código de '+room.name+' copiado.')),adminButton);
     return card;
   }));
-  $('no-ranking').hidden=view.ranking.length>0;
-  $('event-ranking').replaceChildren(...view.ranking.map(row=>{
+  $('finished-games').hidden=!view.organizer||!archivedRooms.length;
+  $('finished-rooms').replaceChildren(...archivedRooms.sort((a,b)=>(b.round??1)-(a.round??1)).map(room=>{
+    const card=node('article',undefined,'invite-card archived-card');
+    const roster=node('ul',undefined,'crew');
+    for(const player of room.roster){
+      const item=node('li',undefined,'crew-item');
+      item.append(avatarIcon(player.avatar),node('span',player.name));
+      roster.append(item);
+    }
+    if(!roster.children.length)roster.append(node('li','Sem participantes','status'));
+    card.append(node('strong',room.name),node('code',formatInvite(view.code,room.code),'invite-code'),
+      node('small','Rodada '+(room.round??1)+' · '+roomPhases[room.phase]),roster);
+    return card;
+  }));
+  renderRanking();
+}
+function selectedRanking(){
+  return rankingRound===undefined?eventView.ranking:
+    eventView.rounds?.find(round=>round.number===rankingRound)?.ranking??eventView.ranking;
+}
+function renderRanking(){
+  const rounds=eventView.rounds??[];
+  const select=$('ranking-round');
+  $('ranking-round-label').hidden=rounds.length<2;
+  select.replaceChildren(...[...rounds].reverse().map(round=>{
+    const option=node('option','Rodada '+round.number);
+    option.value=round.number;
+    return option;
+  }));
+  select.value=String(rankingRound??eventView.round??1);
+  const ranking=selectedRanking();
+  $('scores-copy').hidden=!ranking.length;
+  $('no-ranking').hidden=ranking.length>0;
+  $('no-ranking').textContent='Ainda não há equipes no ranking desta rodada.';
+  $('event-ranking').replaceChildren(...ranking.map(row=>{
     const tr=node('tr');
     const elapsed=row.elapsed===null?'—':Math.floor(row.elapsed/60000)+':'+String(Math.floor(row.elapsed/1000)%60).padStart(2,'0')+'.'+String(row.elapsed%1000).padStart(3,'0');
     const team=node('th',undefined,'ranking-team');
@@ -387,6 +423,10 @@ function board(view){
     return tr;
   }));
 }
+$('ranking-round').onchange=()=>{
+  rankingRound=Number($('ranking-round').value);
+  renderRanking();
+};
 async function refreshEvent(sequence){
   const id=eventCode;
   if(!id)return;
@@ -394,7 +434,6 @@ async function refreshEvent(sequence){
     const data=await rpc('/ranking',{},id);
     if(sequence!==eventSequence)return;
     board(data);
-    if(data.complete) clearInterval(eventTimer);
   }catch(error){
     if(sequence===eventSequence)$('event-status').textContent=error.message;
   }
@@ -403,11 +442,12 @@ function openEvent(code,seed){
   stopEvent();
   const sequence=eventSequence;
   eventCode=code;
+  rankingRound=state?.admin?undefined:state?.round;
   $('lobby').hidden=true;$('game').hidden=true;$('event').hidden=false;
-  $('event-title').textContent='Painel do evento';
+  $('event-title').textContent=seed?.organizer?'Painel da organização':'Ranking do evento';
   $('event-status').textContent='Carregando ranking…';
   $('event-feedback').textContent='';
-  $('event-start').hidden=true;$('extend-event').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('scores-copy').hidden=true;
+  $('event-start').hidden=true;$('extend-event').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('finished-games').hidden=true;$('ranking-round-label').hidden=true;$('scores-copy').hidden=true;
   $('event-ranking').replaceChildren();$('no-ranking').hidden=true;
   if(seed)board(seed);
   else refreshEvent(sequence);
@@ -450,18 +490,39 @@ $('extend-event').onclick=()=>{
   show('Organização','Estender tempo da rodada','Adicione o mesmo tempo a todas as salas que ainda estão jogando.',body,'Cancelar');
   input.focus();
 };
-$('add-room').onclick=async()=>{
-  const control=$('add-room');control.disabled=true;
-  try{
-    const result=await api('/event/room',{event:eventCode});
-    board(result);
-    $('event-feedback').textContent='Sala criada. O código está na lista.';
-  }catch(error){$('event-feedback').textContent=error.message;}
-  finally{control.disabled=false;}
+$('add-room').onclick=()=>{
+  const body=node('form');
+  const label=node('label','Quantidade de salas');label.htmlFor='new-room-count';
+  const input=node('input');input.id='new-room-count';input.type='number';input.min='1';input.step='1';input.value='1';input.required=true;
+  const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
+  const create=node('button','Confirmar criação','primary');create.type='submit';
+  body.append(label,input,feedback,create);
+  body.onsubmit=async event=>{
+    event.preventDefault();
+    if(create.disabled)return;
+    create.disabled=true;
+    try{
+      const count=input.valueAsNumber;
+      const previousRound=eventView.round;
+      const result=await api('/event/rooms',{count});
+      rankingRound=undefined;
+      board(result);
+      dialog.close();
+      $('event-feedback').textContent=(count===1?'1 sala criada.':count+' salas criadas.')+
+        (result.round!==previousRound?' A nova rodada está pronta para receber os jogadores.':'');
+      document.querySelector('.event-content').scrollTop=0;
+    }catch(error){feedback.textContent=error.message;}
+    finally{create.disabled=false;}
+  };
+  const copy=eventView.complete?'As salas ficam na próxima rodada e aguardam o seu início.':
+    eventView.started?'As novas salas entram na rodada em andamento com o mesmo tempo restante.':'Adicione salas à rodada que ainda vai começar.';
+  show('Organização','Criar salas',copy,body,'Cancelar');
+  input.focus();
 };
-$('copy-codes').onclick=()=>copyText(eventView.rooms.map(room=>room.name+' · '+formatInvite(eventView.code,room.code)).join('\n'),'Códigos copiados.');
+$('copy-codes').onclick=()=>copyText(eventView.rooms.filter(room=>['waiting','active'].includes(room.phase))
+  .map(room=>room.name+' · '+formatInvite(eventView.code,room.code)).join('\n'),'Códigos da rodada copiados.');
 $('ranking-copy').onclick=()=>copyText(link('evento',eventCode).href,'Link do ranking copiado.');
-$('scores-copy').onclick=()=>copyText(eventView.ranking.map(row=>
+$('scores-copy').onclick=()=>copyText(selectedRanking().map(row=>
   row.rank+'º · '+row.name+' · '+row.points+' pts').join('\n'),'Resultados copiados.');
 $('event-back').onclick=()=>{
   stopEvent();

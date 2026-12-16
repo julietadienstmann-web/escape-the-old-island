@@ -13,10 +13,10 @@ export function createEvent(code,count,publish,now=Date.now){
   const calls=new Map(), removed=new Set();
   let adminRoom=null, anonymousSerial=0;
   const ADMIN_ID=Symbol('organizer');
-  function makeRoom(eventCode=null,team=null){
+  function makeRoom(eventCode,team,round){
     let code;
     do{code=roomCode(5);}while(rooms.has(code));
-    const room={code,eventCode,team,teamName:'Sala '+team,played:false,admin:null,phase:'waiting',deadline:null,started:null,ended:null,lastScoreAt:null,host:0,
+    const room={code,eventCode,team,round,teamName:'Sala '+team,played:false,admin:null,phase:'waiting',deadline:null,started:null,ended:null,lastScoreAt:null,host:0,
       created:now(),members:new Map(),participants:new Map(),read:new Set(),solved:new Set(),hints:new Map(),
       notice:eventCode?'Você já entrou. Aguarde a organização iniciar a rodada.':'Compartilhe o código e espere sua equipe chegar.'};
     rooms.set(code,room);
@@ -35,9 +35,7 @@ export function createEvent(code,count,publish,now=Date.now){
     const evidence=[...room.read].filter(id=>SCORED_CLUES.has(id)).length;
     return evidence*10+room.solved.size*100+(room.phase==='won'?50:0);
   }
-  function eventState(event,id){
-    const entries=event.codes.map(code=>rooms.get(code));
-    for(const room of entries)if(advance(room))broadcast(room);
+  function rankRooms(entries){
     const order=entries.filter(room=>room.played||room.members.size>0).map(room=>({
       team:room.team,name:room.teamName,size:room.members.size,phase:room.phase,points:points(room),
       elapsed:room.lastScoreAt===null?null:room.lastScoreAt-room.started,
@@ -50,12 +48,28 @@ export function createEvent(code,count,publish,now=Date.now){
       previous=row;
       return {...row,rank};
     });
-    return {code:event.code,organizer:event.owner===id,started:event.started!==null,
+    return ranking;
+  }
+  const finishedPhase=phase=>['expired','won','left'].includes(phase);
+  function eventState(event,id){
+    const rounds=new Map();
+    for(const room of rooms.values()){
+      if(advance(room))broadcast(room);
+      if(!rounds.has(room.round))rounds.set(room.round,[]);
+      rounds.get(room.round).push(room);
+    }
+    const current=rounds.get(event.round)??[];
+    const rankings=[...rounds].map(([number,entries])=>({number,ranking:rankRooms(entries)}));
+    return {code:event.code,organizer:event.owner===id,started:event.started!==null,round:event.round,
       durationMinutes:event.deadline===null?null:(event.deadline-event.started)/MINUTE,
-      complete:event.started!==null&&entries.every(room=>['expired','won','left'].includes(room.phase)),
-      rooms:event.owner===id?entries.map(room=>({code:room.code,team:room.team,name:room.teamName,size:room.members.size,
-        phase:room.phase,roster:[...room.members.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,online:p.online})),
-        hasAdmin:Boolean(room.admin)})):[],ranking};
+      complete:event.started!==null&&current.every(room=>finishedPhase(room.phase)),
+      rooms:event.owner===id?[...rooms.values()].map(room=>({
+        code:room.code,team:room.team,round:room.round,name:room.teamName,size:room.members.size,phase:room.phase,
+        roster:finishedPhase(room.phase)
+          ?[...room.participants.values()].map(({name,avatar})=>({name,avatar}))
+          :[...room.members.values()].map(({id,name,avatar,online})=>({id,name,avatar,online})),
+        hasAdmin:Boolean(room.admin)})):[],
+      ranking:rankings.at(-1)?.ranking??[],rounds:rankings};
   }
   function advance(room,time=now()){
     if(room.phase==='active'&&time>=room.deadline){
@@ -68,7 +82,7 @@ export function createEvent(code,count,publish,now=Date.now){
   function state(room,player){
     return {
       you:player.slot, code:room.code, host:!room.eventCode&&room.host===player.slot,
-      eventCode:room.eventCode, team:room.team, teamName:room.teamName, points:points(room), admin:player.admin===true,
+      eventCode:room.eventCode, round:room.round, team:room.team, teamName:room.teamName, points:points(room), admin:player.admin===true,
       phase:room.phase, deadline:room.deadline, serverTime:now(), notice:room.notice,
       solved:[...room.solved],
       players:[...room.members.values(),...(room.admin?[room.admin]:[])].map(p=>({id:p.slot,name:p.name,avatar:p.avatar,admin:p.admin===true,x:p.x,y:p.y,color:p.color,direction:p.direction,online:p.online})),
@@ -93,7 +107,7 @@ export function createEvent(code,count,publish,now=Date.now){
     if(body.action==='team-name'&&!p.admin){
       if(!['waiting','active'].includes(room.phase))throw fail('A partida já terminou.');
       const name=safeName(body.name,'team');
-      if([...rooms.values()].some(other=>other!==room&&nameKey(other.teamName)===nameKey(name)))throw fail('Outra equipe já usa esse nome.');
+      if([...rooms.values()].some(other=>other!==room&&other.round===room.round&&nameKey(other.teamName)===nameKey(name)))throw fail('Outra equipe já usa esse nome.');
       room.teamName=name;
       return {};
     }
@@ -154,19 +168,28 @@ export function createEvent(code,count,publish,now=Date.now){
     }
     throw fail('Ação desconhecida.');
   }
-  const event={code,owner:null,started:null,deadline:null,codes:Array.from({length:count},(_,i)=>makeRoom(code,i+1).code)};
+  const event={code,owner:null,round:1,started:null,deadline:null};
+  function addRooms(count){
+    for(let i=0;i<count;i++){
+      const room=makeRoom(code,rooms.size+1,event.round);
+      if(event.started!==null)startRoom(room,event.started,event.deadline);
+    }
+  }
+  addRooms(count);
 
   function join(id,roomCode,profile){
     if(removed.has(id))throw fail('A organização removeu você deste evento.');
     const room=rooms.get(roomCode);
     if(!room)throw fail('Abra o convite da sua equipe.');
     const existing=room.members.get(id);
+    const prior=rooms.get(memberships.get(id));
+    if(prior&&prior!==room&&advance(prior))broadcast(prior);
     if(existing){
       existing.online=true;
       broadcast(room);
       return state(room,existing);
     }
-    if(memberships.has(id))throw fail('Você já entrou por outra sala.');
+    if(prior&&!finishedPhase(prior.phase))throw fail('Você já entrou por outra sala.');
     if(advance(room)||['expired','won','left'].includes(room.phase))throw fail('A partida desta equipe já terminou.');
     if(room.members.size>=MAX_PLAYERS)throw fail('A sala já tem cinco pessoas.');
     const slots=new Set([...room.members.values()].map(p=>p.slot));
@@ -175,6 +198,7 @@ export function createEvent(code,count,publish,now=Date.now){
     const name=profile.nick?safeName(profile.nick,'nick'):'Pessoa '+(++anonymousSerial);
     if([...room.members.values()].some(other=>nameKey(other.name)===nameKey(name)))throw fail('Esse apelido está em uso nesta sala. Se você já entrou em outra aba, volte para ela ou feche a outra aba e tente de novo.');
     const p={id,slot,name,avatar:profile.avatar??AVATARS[slot],...SPAWN,color:COLORS[slot],direction:'down',lastStep:-Infinity,online:true};
+    if(prior&&prior!==room)leave(id,prior);
     room.members.set(id,p);memberships.set(id,roomCode);
     if(room.phase==='active')remember(room,p);
     broadcast(room);
@@ -240,23 +264,26 @@ export function createEvent(code,count,publish,now=Date.now){
   }
   function run(id,cmd,body,owner=false){
     if(cmd==='/ranking')return eventState(event,owner?null:'guest');
-    if(cmd==='/event/room'&&owner){
-      const snapshot=eventState(event,null);
-      if(snapshot.complete)throw fail('Este evento já terminou. Crie outro para abrir mais salas.');
-      const room=makeRoom(event.code,event.codes.length+1);
-      event.codes.push(room.code);
-      if(event.started!==null)startRoom(room,event.started,event.deadline);
-      return eventState(event,null);
-    }
     if(cmd==='/event/start'&&owner){
       if(event.started===null){
-        if(![...rooms.values()].some(r=>r.members.size))throw fail('Aguarde pelo menos uma equipe entrar.');
+        const current=[...rooms.values()].filter(room=>room.round===event.round);
+        if(!current.some(room=>room.members.size))throw fail('Aguarde pelo menos uma equipe da rodada atual entrar.');
         event.started=now();event.deadline=event.started+ROUND;
-        for(const room of rooms.values()){startRoom(room,event.started,event.deadline);broadcast(room);}
+        for(const room of current){startRoom(room,event.started,event.deadline);broadcast(room);}
       }
       return eventState(event,null);
     }
     if(!body||typeof body!=='object'||Array.isArray(body))throw fail('Pedido inválido.');
+    if((cmd==='/event/room'||cmd==='/event/rooms')&&owner){
+      const count=cmd==='/event/room'?1:body.count;
+      if(!Number.isSafeInteger(count)||count<1)throw fail('Informe um número inteiro de salas, a partir de 1.');
+      if(eventState(event,null).complete){
+        event.round++;
+        event.started=null;event.deadline=null;
+      }
+      addRooms(count);
+      return eventState(event,null);
+    }
     if(cmd==='/event/extend'&&owner){
       if(event.started===null)throw fail('Inicie a rodada para adicionar tempo.');
       if(!Number.isSafeInteger(body.minutes)||body.minutes<=0)throw fail('Informe um número inteiro de minutos, a partir de 1.');
@@ -266,7 +293,7 @@ export function createEvent(code,count,publish,now=Date.now){
       const active=[];
       for(const room of rooms.values()){
         if(advance(room,time))broadcast(room);
-        if(room.phase==='active')active.push(room);
+        if(room.phase==='active'&&room.round===event.round)active.push(room);
       }
       if(!active.length)throw fail('A rodada já terminou.');
       event.deadline=deadline;
@@ -318,5 +345,5 @@ export function createEvent(code,count,publish,now=Date.now){
     return count<=22;
   }
   function tick(){for(const room of rooms.values())if(advance(room))broadcast(room);}
-  return {run,disconnect,rate,tick,linkCapacity:()=>event.codes.length*MAX_PLAYERS+32};
+  return {run,disconnect,rate,tick,linkCapacity:()=>rooms.size*MAX_PLAYERS+32};
 }
