@@ -8,8 +8,7 @@ const SCORED_CLUES=new Set(puzzles.flatMap(puzzle=>puzzle.needs));
 const COLORS=['#f1b74c','#6bdab9','#ff887e','#9eb6ff','#eeb1f1'];
 function fail(text){return new Error(text);}
 
-export function createEvent(code,count,publish,now=Date.now,{practice=false}={}){
-  const skipClueRequirement=code==='solo'&&practice;
+export function createEvent(code,count,publish,now=Date.now){
   const rooms=new Map(), memberships=new Map();
   const calls=new Map(), removed=new Set();
   let adminRoom=null, anonymousSerial=0;
@@ -161,7 +160,7 @@ export function createEvent(code,count,publish,now=Date.now,{practice=false}={})
       return {message:puzzle.hints[index]};
     }
     if(body.action==='solve'){
-      if(!skipClueRequirement&&!puzzle.needs.every(id=>room.read.has(id)))return {message:'Leiam as pistas que faltam antes de confirmar.'};
+      if(!puzzle.needs.every(id=>room.read.has(id)))return {message:'Leiam as pistas que faltam antes de confirmar.'};
       const message=validate(puzzle,body.choices);
       if(message)return {message};
       room.solved.add(obj.id);room.lastScoreAt=now();room.notice=puzzle.success;
