@@ -5,6 +5,7 @@ export const MAX_PLAYERS = 5;
 export const FERRY = { x: DOCK.x*TILE+44, y: DOCK.y*TILE+34 };
 export const BOARDING_TILES=[{x:29,y:19},{x:30,y:19}];
 export const isBoardingTile=(x,y)=>BOARDING_TILES.some(tile=>tile.x===x&&tile.y===y);
+export const POINT_GROUP_TITLES={beacon:'Acender o farol',cargo:'Aprovar a carga',trip:'Orientação e embarque'};
 
 export const objects = [
   { id:'notice', group:'trip', x:16, y:17, title:'Aviso de embarque', action:'Ler aviso', purpose:'Leia a mensagem inicial da travessia.', type:'board' },

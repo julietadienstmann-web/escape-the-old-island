@@ -1,4 +1,4 @@
-import { WIDTH, HEIGHT, TILE, FERRY, BOARDING_TILES, trees, objects } from './world.mjs?v=43';
+import { WIDTH, HEIGHT, TILE, FERRY, BOARDING_TILES, POINT_GROUP_TITLES, trees, objects } from './world.mjs?v=48';
 import { AVATARS } from './names.mjs';
 import { makeLandscape, drawTide, drawTree } from './landscape.mjs?v=35';
 
@@ -178,6 +178,9 @@ export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labe
     const done=solved.includes(o.id)||read.includes(o.id);
     const label=o.title;
     const selected=near?.id===o.id;
+    const category=o.group==='trip'?'':POINT_GROUP_TITLES[o.group];
+    g.font='bold 10px monospace';
+    const categoryWidth=category?Math.ceil(g.measureText(category).width)+10:0;
     g.font='bold 12px monospace';g.textAlign='center';
     const width=Math.ceil(g.measureText(label).width)+(isFerry?14:23);
     fill(g,'#12282c',x-width/2,y-12,width,17);
@@ -191,6 +194,10 @@ export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labe
     g.font='bold 10px monospace';g.fillStyle='#fff2c9';
     g.fillText(done?'✓':o.challenge!==undefined?'!':'?',marker,y);
     g.font='bold 12px monospace';g.fillStyle=selected?'#fff0b7':'#f5f3df';g.fillText(label,x+7,y+1);
+    if(category){
+      fill(g,pointColors[o.group],x-categoryWidth/2,y+6,categoryWidth,14);
+      g.font='bold 10px monospace';g.fillStyle='#fff5dc';g.fillText(category,x,y+16);
+    }
   }
   if(labels)for(const p of ashore)avatarTag(g,p,p.id===you);
   if(near&&near.type!=='boat'){

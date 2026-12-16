@@ -1,6 +1,6 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
-import { TILE, FERRY, BOARDING_TILES, distance, objects, walkable } from './world.mjs?v=43';
-import { drawMap } from './art.mjs?v=43';
+import { TILE, FERRY, BOARDING_TILES, POINT_GROUP_TITLES, distance, objects, walkable } from './world.mjs?v=48';
+import { drawMap } from './art.mjs?v=48';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=47';
 import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=45';
 import { ROUND_MINUTES, OPENING_MS } from './round-timing.mjs?v=47';
@@ -773,17 +773,18 @@ async function inspect(target=near){
   try{
     const view=await action('inspect',{object:target.id});
     if(dialog.open||state?.code!==room||(state.phase!=='active'&&!state.admin))return;
-    if(view.view==='puzzle'){showPuzzle(view);return;}
+    const label=POINT_GROUP_TITLES[target.group];
+    if(view.view==='puzzle'){showPuzzle(view,label);return;}
     const body=view.view==='dock'?boardingControls(target):null;
     const copy=view.view==='dock'&&state.solo
       ?'Você está a bordo. Quando quiser sair da Ilha Antiga, clique em Partir em viagem.'
       :view.text;
-    show(view.view==='dock'?'Travessia':'Ponto do mapa',view.title,clueText(target.id,copy),body);
+    show(label,view.title,clueText(target.id,copy),body);
     if(view.view==='dock')$('depart-boat')?.focus({preventScroll:true});
     updateBoatControls();
   }catch(error){message(error.message);}
 }
-function showPuzzle(view){
+function showPuzzle(view,label){
   const choices=view.ordered?Array(view.count).fill(null):[];
   const names=new Map(view.options.map(([id,label])=>[id,label.split(' · ')[0]]));
   const body=node('div'), row=node('div',undefined,view.ordered?'choices row draggable-choices':'choices row');
@@ -953,7 +954,7 @@ function showPuzzle(view){
   body.append(warning,answerArea);
   answerArea.append(node('p',instructions),row,selection,controls,feedback,reference,hints);
   modalPuzzle=view.id;updatePuzzle=update;update();
-  show('Desafio da ilha',view.title,'',body);
+  show(label,view.title,'',body);
 }
 
 async function move(dx,dy){
@@ -984,7 +985,8 @@ function showPoint(object){
   const detail=$('landmark-detail');
   detail.hidden=!object;
   $('landmark-go').hidden=object?.type==='boat';
-  if(object)$('landmark-description').replaceChildren(node('strong',object.title),node('span',object.purpose));
+  if(object)$('landmark-description').replaceChildren(
+    node('span',POINT_GROUP_TITLES[object.group],'landmark-category'),node('strong',object.title),node('span',object.purpose));
 }
 function visit(object){
   if(!object||object.type==='boat'||openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
@@ -993,8 +995,7 @@ function visit(object){
   canvas.focus({preventScroll:true});
 }
 $('landmark-go').onclick=()=>visit(selectedPoint);
-const pointGroups=[['beacon','Farol'],['cargo','Carga'],['trip','Orientação e embarque']];
-$('landmarks').replaceChildren(...pointGroups.map(([group,title])=>{
+$('landmarks').replaceChildren(...Object.entries(POINT_GROUP_TITLES).map(([group,title])=>{
   const section=node('section',undefined,'point-group');
   section.dataset.group=group;
   section.append(node('h4',title));

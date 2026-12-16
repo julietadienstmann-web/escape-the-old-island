@@ -290,6 +290,7 @@ body:has(#game:not([hidden])) .top{height:48px}
 .landmark-detail p{flex:1 1 230px;margin:0}
 .landmark-detail button{font-size:.75rem;padding:.35rem .55rem}
 .landmark-detail strong{display:block;color:var(--text);font-size:inherit;font-weight:750}
+.landmark-category{display:block;color:var(--mint);font-size:.72rem;font-weight:700}
 
 .lobby[data-entry=code] .lobby-intro{display:none}
 .lobby[data-entry=code] .welcome{display:grid;grid-template-rows:minmax(0,1fr);align-items:center}
