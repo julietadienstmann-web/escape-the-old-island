@@ -1,4 +1,4 @@
-import { WIDTH, HEIGHT, TILE, trees, objects } from './world.mjs?v=39';
+import { WIDTH, HEIGHT, TILE, BOARDING_TILES, trees, objects } from './world.mjs?v=42';
 import { AVATARS } from './names.mjs';
 import { makeLandscape, drawTide, drawTree } from './landscape.mjs?v=35';
 
@@ -62,7 +62,7 @@ function cabin(g,x,y){
   fill(g,'#eac786',x-6,y-15,14,4);fill(g,'#6f5842',x-4,y-14,10,1);
 }
 function boat(g,x,y){
-  g.save();g.translate(x,y);
+  g.save();g.translate(x,y);g.scale(1.26,1.25);
   polygon(g,'#a1d6c19b',[[-47,7],[-29,-13],[29,-14],[51,-6],[42,10],[28,17],[-27,17]]);
   polygon(g,'#294952',[[-43,-1],[-32,-13],[29,-15],[47,-5],[43,6],[35,13],[-30,13],[-43,6]]);
   polygon(g,'#f0d8ac',[[-40,-2],[-31,-12],[27,-13],[44,-5],[36,8],[-29,8],[-40,4]]);
@@ -142,7 +142,7 @@ const scenery=[
   {y:10.9,draw:g=>cabin(g,24*TILE+12,11*TILE+12)},
   ...objects.filter(o=>o.type!=='boat').map(o=>({y:o.y,draw:g=>prop(g,o)}))
 ];
-export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labels=true,departure=0,passengers=null){
+export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labels=true,departure=0,passengers=null,showBoarding=false){
   g.drawImage(bg,-seaPadding,-seaPadding);
   drawTide(g,t);
   const ashore=players.filter(player=>!player.boarded);
@@ -154,11 +154,21 @@ export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labe
     for(let i=0;i<5;i++)fill(g,'#b9efdfaa',x-43-i*9,y+(i%2===0?-3:3),7+2*i,2);
   }
   boat(g,x,y);
+  if(showBoarding){
+    const [access]=BOARDING_TILES;
+    const width=BOARDING_TILES.length*TILE;
+    g.strokeStyle='#ffe2a0';g.lineWidth=2;
+    g.strokeRect(access.x*TILE+1,access.y*TILE+1,width-2,TILE-2);
+    const labelX=access.x*TILE+width/2,labelY=access.y*TILE-7;
+    fill(g,'#12282c',labelX-35,labelY-12,70,17);
+    g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#ffe2a0';
+    g.fillText('Suba aqui',labelX,labelY);
+  }
   const aboard=passengers??players.filter(player=>player.boarded);
-  const seats=[[-26,1],[-13,3],[0,4],[13,4],[26,1]];
+  const seats=[[-41,-1],[-21,2],[-1,5],[19,5],[39,1]];
   for(const [index,player] of aboard.entries()){
     const [dx,dy]=seats[index];
-    g.save();g.translate(x+dx,y+dy);g.scale(.47,.47);
+    g.save();g.translate(x+dx,y+dy);g.scale(.53,.53);
     avatar(g,{...player,x:-.5,y:-.5,direction:'down'},0,player.id===you);
     g.restore();
   }

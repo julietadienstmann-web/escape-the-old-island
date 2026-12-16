@@ -1,4 +1,4 @@
-import { createEvent } from './event.mjs?v=41';
+import { createEvent } from './event.mjs?v=42';
 import { roomCode } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 

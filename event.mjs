@@ -1,7 +1,7 @@
 import { clues, puzzles, validate } from './puzzles.mjs?v=35';
 import { AVATARS, nameKey, safeName } from './names.mjs';
 import { roomCode } from './room-code.mjs';
-import { MAX_PLAYERS, SPAWN, distance, objects, walkable } from './world.mjs?v=39';
+import { MAX_PLAYERS, SPAWN, distance, isBoardingTile, objects, walkable } from './world.mjs?v=42';
 
 const MINUTE=60_000, ROUND=20*MINUTE;
 const SCORED_CLUES=new Set(puzzles.flatMap(puzzle=>puzzle.needs));
@@ -127,17 +127,20 @@ export function createEvent(code,count,publish,now=Date.now){
       return {opened:room.hints.get(puzzle.id)};
     }
     if(body.action==='move'){
-      if(p.boarded)throw fail('Você está a bordo. Abra a Balsa para descer ou partir.');
       const {dx,dy}=body;
       if(!Number.isInteger(dx)||!Number.isInteger(dy)||Math.abs(dx)+Math.abs(dy)!==1) throw fail('Movimento inválido.');
-      if(now()-p.lastStep<95) return {};
+      if(p.boarded&&dy!==-1)return {};
+      if(now()-p.lastStep<95)return {};
       p.lastStep=now();
       p.direction=dx<0?'left':dx>0?'right':dy<0?'up':'down';
-      if(walkable(p.x+dx,p.y+dy)){p.x+=dx;p.y+=dy;}
+      if(walkable(p.x+dx,p.y+dy)){
+        p.x+=dx;p.y+=dy;
+        if(!p.admin)p.boarded=room.solved.size===puzzles.length&&isBoardingTile(p.x,p.y);
+      }
       return {};
     }
     const obj=objects.find(candidate=>candidate.id===body.object);
-    if(!obj||distance(p,obj)>2) throw fail('Aproxime seu avatar do objeto para interagir.',409);
+    if(!obj||(!(obj.id==='dock'&&p.boarded)&&distance(p,obj)>2)) throw fail('Aproxime seu avatar do objeto para interagir.',409);
     const puzzle=puzzles[obj.challenge];
     if(p.admin){
       if(body.action!=='inspect')throw fail('O Admin acompanha a sala sem interferir no jogo.');
@@ -154,7 +157,8 @@ export function createEvent(code,count,publish,now=Date.now){
       }
       if(obj.id==='dock'){
         if(room.solved.size<2) return {view:'clue',title:obj.title,text:room.solved.has('beacon')?'As luzes já estão acesas. Falta aprovar as duas caixas no galpão.':'Para embarcar, acenda o farol e aprove duas caixas no galpão.'};
-        return {view:'dock',title:obj.title,text:'Vocês resolveram os enigmas e podem deixar a Ilha Antiga! Chamem quem está a caminho. Cada pessoa precisa subir na balsa. Quando todos estiverem a bordo, uma pessoa pode confirmar a partida.'};
+        if(!p.boarded)return {view:'clue',title:obj.title,text:'Caminhe até o convés para subir na balsa.'};
+        return {view:'dock',title:obj.title,text:'Quando todos estiverem na balsa, clique em Partir em viagem.'};
       }
       if(room.solved.has(obj.id)) return {view:'clue',title:obj.title,text:puzzle.success};
       if(obj.challenge===1&&!room.solved.has('beacon')) return {view:'clue',title:obj.title,text:'Primeiro, resolva o código no Painel do farol. Depois, volte aqui para escolher as duas caixas.'};
@@ -162,16 +166,12 @@ export function createEvent(code,count,publish,now=Date.now){
       return {view:'puzzle',id:obj.id,title:puzzle.title,text:puzzle.prompt,options:puzzle.options,count:puzzle.count,
         ordered:puzzle.ordered,needs:puzzle.needs,missing};
     }
-    if(obj.id==='dock'&&['board','disembark','depart'].includes(body.action)){
+    if(obj.id==='dock'&&body.action==='depart'){
       if(room.solved.size!==puzzles.length)throw fail('Concluam os desafios antes de embarcar.');
-      if(body.action==='board'||body.action==='disembark'){
-        p.boarded=body.action==='board';
-        return {};
-      }
+      if(!p.boarded)throw fail('Caminhe até o convés para subir na balsa.');
       const aboard=[...room.members.values()].filter(player=>player.online);
       const missing=aboard.filter(player=>!player.boarded);
       if(missing.length){
-        if(missing.length===1&&missing[0]===p)throw fail('Suba na balsa antes de partir.');
         const names=new Intl.ListFormat('pt-BR').format(missing.map(player=>player.name));
         throw fail(names+(missing.length===1?' ainda precisa subir na balsa.':' ainda precisam subir na balsa.'));
       }
@@ -191,6 +191,9 @@ export function createEvent(code,count,publish,now=Date.now){
       const message=validate(puzzle,body.choices);
       if(message)return {message};
       room.solved.add(obj.id);room.lastScoreAt=now();room.notice=puzzle.success;
+      if(obj.id==='cargo'){
+        for(const player of room.members.values())player.boarded=isBoardingTile(player.x,player.y);
+      }
       return {solved:true,message:puzzle.success};
     }
     throw fail('Ação desconhecida.');

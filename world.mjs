@@ -2,6 +2,8 @@ export const WIDTH = 36, HEIGHT = 25, TILE = 24;
 export const SPAWN = { x: 16, y: 19 };
 export const DOCK = { x: 28, y: 18 };
 export const MAX_PLAYERS = 5;
+export const BOARDING_TILES=[{x:29,y:19},{x:30,y:19}];
+export const isBoardingTile=(x,y)=>BOARDING_TILES.some(tile=>tile.x===x&&tile.y===y);
 
 export const objects = [
   { id:'notice', group:'trip', x:16, y:17, title:'Aviso de embarque', action:'Ler aviso', purpose:'Leia a mensagem inicial da travessia.', type:'board' },
@@ -12,7 +14,7 @@ export const objects = [
   { id:'manifest', group:'cargo', x:17, y:11, title:'Manifesto da balsa', action:'Ler manifesto', purpose:'Confira os tipos de carga e o limite de peso.', type:'book' },
   { id:'inspection', group:'cargo', x:9, y:17, title:'Posto de inspeção', action:'Ver inspeção', purpose:'Veja quais caixas estão autorizadas.', type:'board' },
   { id:'cargo', group:'cargo', x:24, y:16, title:'Galpão de carregamento', action:'Escolher carga', purpose:'Escolha as duas caixas que cumprem as regras.', type:'crate', challenge:1 },
-  { id:'dock', group:'trip', ...DOCK, title:'Balsa', action:'Ver balsa', purpose:'Depois de aprovar a carga, caminhe até o cais com as setas ou WASD.', type:'boat' }
+  { id:'dock', group:'trip', ...DOCK, title:'Balsa', action:'Ver balsa', purpose:'Caminhe até a balsa e siga a indicação no convés para subir a bordo.', type:'boat' }
 ];
 
 export const paths = [

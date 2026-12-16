@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
-import { TILE, distance, objects, walkable } from './world.mjs?v=39';
-import { drawMap } from './art.mjs?v=39';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=41';
+import { TILE, distance, objects, walkable } from './world.mjs?v=42';
+import { drawMap } from './art.mjs?v=42';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=42';
 import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=40';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -11,6 +11,7 @@ const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
 const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const openingDuration=reduced?1250:7600;
+const dock=objects.find(object=>object.type==='boat');
 const seenAdminRounds=new Set();
 const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.room-panel,#controls-help,#briefing-help,#open-ranking');
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
@@ -30,8 +31,8 @@ const briefings=[
     first:'Procurar as pistas'
   },{
     title:'Carga aprovada!',
-    intro:'O farol e a carga foram aprovados. A travessia para o Poppers 2.0 está liberada.',
-    steps:['Caminhem com as setas ou WASD até a Balsa, no cais à direita do mapa.','Reúnam a equipe no cais. Cada pessoa sobe na balsa e, quando todos estiverem a bordo, uma pessoa confirma a partida.'],
+    intro:'Caminhem até a balsa, no cais à direita do mapa.',
+    steps:[],
     first:'Voltar ao mapa'
   }
 ];
@@ -135,7 +136,10 @@ function receive(next){
     if(dialog.open)dialog.close();
     canvas.focus({preventScroll:true});
   }
+  const justBoarded=next.phase==='active'&&next.players.find(player=>player.id===next.you)?.boarded
+    &&!state?.players.find(player=>player.id===state.you)?.boarded;
   state=next;skew=Date.now()-next.serverTime;
+  if(justBoarded){goal=null;keyHeld=null;}
   const canWalk=next.phase==='active'||next.admin;
   $('landmark-go').disabled=!canWalk;
   $('landmark-go').textContent=canWalk?'Ir até o local':next.phase==='waiting'?'Aguardando a largada':'Rodada encerrada';
@@ -166,7 +170,8 @@ function receive(next){
       control.querySelector('.point-check').hidden=!found;
     }
     dialog.querySelector('.hint-panel')?.refreshHints?.();
-    if(extraMinutes>0)message('A organização adicionou '+formatMinutes(extraMinutes)+' à rodada.');
+    if(justBoarded)message('Você está a bordo. Abra Partir em viagem para conferir o embarque.');
+    else if(extraMinutes>0)message('A organização adicionou '+formatMinutes(extraMinutes)+' à rodada.');
     else if(!goal)message(transferred?'A organização moveu você para '+next.teamName+'.':next.notice);
     $('start').hidden=!(next.host&&next.phase==='waiting');
     const finished=['won','expired','left'].includes(next.phase);
@@ -613,10 +618,8 @@ function showWelcome(){
 }
 function showBriefing(step){
   const phase=briefings[step];
-  const steps=step===2&&state.solo
-    ?['Caminhe com as setas ou WASD até a Balsa, no cais à direita do mapa.','Suba na balsa e clique em Partir em viagem.']
-    :phase.steps;
-  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(steps),phase.first,'primary');
+  const intro=step===2&&state.solo?'Caminhe até a balsa, no cais à direita do mapa.':phase.intro;
+  show('Missão '+(step+1)+' / '+briefings.length,phase.title,intro,phase.steps.length?listSteps(phase.steps):null,phase.first,'primary');
 }
 function openPendingBrief(){
   if(openingAt!==null||pendingBrief===null||dialog.open||!state||state.phase!=='active'||$('game').hidden)return;
@@ -693,40 +696,24 @@ function updateBoatControls(){
   if(!panel||!state)return;
   const crew=state.players.filter(player=>player.online&&!player.admin);
   const aboard=crew.filter(player=>player.boarded).length;
-  const you=crew.find(player=>player.id===state.you);
   const counter=$('dock-headcount');
   const count=aboard+' de '+crew.length+' a bordo';
   if(counter.textContent!==count)counter.textContent=count;
-  $('board-boat').hidden=Boolean(you?.boarded);
-  $('leave-boat').hidden=!you?.boarded;
-  $('depart-boat').classList.toggle('primary',Boolean(you?.boarded));
-  $('depart-boat').classList.toggle('quiet',!you?.boarded);
 }
 function boardingControls(dock){
   const body=node('div');body.id='dock-boarding';
   const counter=node('p',undefined,'dock-headcount');
   counter.id='dock-headcount';counter.setAttribute('role','status');
   const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
-  const controls=node('div',undefined,'row');
-  const actions=[
-    ['board','board-boat','Subir na balsa','primary'],
-    ['disembark','leave-boat','Descer da balsa','quiet'],
-    ['depart','depart-boat','Partir em viagem','quiet']
-  ];
-  for(const [operation,id,label,style] of actions){
-    const control=button(label,async()=>{
-      control.disabled=true;
-      feedback.textContent='';
-      try{
-        await action(operation,{object:dock.id});
-        updateBoatControls();
-        if(operation==='board'&&dialog.open)$('depart-boat')?.focus({preventScroll:true});
-      }catch(error){feedback.textContent=error.message;}
-      finally{control.disabled=false;}
-    },style);
-    control.id=id;controls.append(control);
-  }
-  body.append(counter,controls,feedback);
+  const depart=button('Partir em viagem',async()=>{
+    if(depart.disabled)return;
+    depart.disabled=true;feedback.textContent='';
+    try{await action('depart',{object:dock.id});}
+    catch(error){feedback.textContent=error.message;}
+    finally{depart.disabled=false;}
+  },'primary');
+  depart.id='depart-boat';
+  body.append(counter,depart,feedback);
   return body;
 }
 
@@ -739,9 +726,10 @@ async function inspect(target=near){
     if(view.view==='puzzle'){showPuzzle(view);return;}
     const body=view.view==='dock'?boardingControls(target):null;
     const copy=view.view==='dock'&&state.solo
-      ?'Você resolveu os enigmas e já pode deixar a Ilha Antiga. Suba na balsa e confirme a partida rumo ao Poppers 2.0.'
+      ?'Você está a bordo. Quando quiser sair da Ilha Antiga, clique em Partir em viagem.'
       :view.text;
     show(view.view==='dock'?'Travessia':'Ponto do mapa',view.title,clueText(target.id,copy),body);
+    if(view.view==='dock')$('depart-boat')?.focus({preventScroll:true});
     updateBoatControls();
   }catch(error){message(error.message);}
 }
@@ -981,6 +969,7 @@ canvas.onclick=event=>{
   const x=Math.floor((event.clientX-box.left)*canvas.width/box.width/TILE);
   const y=Math.floor((event.clientY-box.top)*canvas.height/box.height/TILE);
   const object=objects.find(o=>o.x===x&&o.y===y);
+  if(state.players.find(player=>player.id===state.you)?.boarded){inspect(dock);return;}
   if(object){showPoint(object);visit(object);}
   else if(walkable(x,y))goal={x,y,radius:0};
 };
@@ -1011,9 +1000,14 @@ function frame(t){
   lastDraw=t;
   const p=state.players.find(person=>person.id===state.you);
   if(!p)return;
-  near=(openingAt===null&&(state.phase==='active'||state.admin))?objects.filter(o=>distance(p,o)<=2).sort((a,b)=>distance(p,a)-distance(p,b))[0]:null;
+  const readyToBoard=state.phase==='active'&&state.solved.includes('cargo')&&!state.admin;
+  const showBoarding=readyToBoard&&!p.boarded&&distance(p,dock)<=5;
+  near=openingAt===null&&(state.phase==='active'||state.admin)
+    ?p.boarded?dock:objects.filter(o=>!(readyToBoard&&o===dock)&&distance(p,o)<=2)
+      .sort((a,b)=>distance(p,a)-distance(p,b))[0]
+    :null;
   $('near').hidden=!near;
-  if(near)$('near').textContent='X · '+near.action;
+  if(near)$('near').textContent=p.boarded?'X · Partir em viagem':'X · '+near.action;
   if(openingAt===null&&!dialog.open&&t>=nextMove&&!movement){
     if(keyHeld)move(...keys[keyHeld]);
     else if(goal&&distance(p,goal)<=goal.radius){const target=goal.object;goal=null;if(target)inspect(target);}
@@ -1043,7 +1037,7 @@ function frame(t){
   }else{
     const departure=state.phase==='won'&&!reduced
       ?departureAt===null?1:Math.min(1,(t-departureAt)/2450):0;
-    drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read,true,departure,state.passengers);
+    drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read,true,departure,state.passengers,showBoarding);
     if(departureAt!==null&&departure>=1){
       departureAt=null;$('room-actions').inert=false;showReport();
     }
