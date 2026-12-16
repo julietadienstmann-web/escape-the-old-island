@@ -1,5 +1,5 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
-import { TILE, FERRY, BOARDING_TILES, POINT_GROUP_TITLES, distance, objects, walkable } from './world.mjs?v=48';
+import { WIDTH, HEIGHT, TILE, FERRY, BOARDING_TILES, POINT_GROUP_TITLES, distance, objects, walkable } from './world.mjs?v=48';
 import { drawMap } from './art.mjs?v=48';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=47';
 import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=45';
@@ -10,10 +10,22 @@ import { clues as clueCopy, puzzles } from './puzzles.mjs?v=45';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d'),clockLabel=$('clock-label');
+const mapWidth=WIDTH*TILE,mapHeight=HEIGHT*TILE;
+function resizeMap(){
+  const box=canvas.getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  const density=Math.min(window.devicePixelRatio||1,2);
+  const width=Math.round(box.width*density),height=Math.round(box.height*density);
+  if(canvas.width===width&&canvas.height===height)return;
+  canvas.width=width;
+  canvas.height=height;
+}
+new ResizeObserver(resizeMap).observe(canvas);
+window.addEventListener('resize',resizeMap);
 const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dock=objects.find(object=>object.type==='boat');
 const seenAdminRounds=new Set();
-const openingControls=document.querySelectorAll('.map-toolbar,.milestones,.landmark-panel,.room-panel,#controls-help,#briefing-help,#open-ranking');
+const openingControls=document.querySelectorAll('.map-toolbar,.milestones,.landmark-panel,#edit-team,#start,#controls-help,#briefing-help,#open-ranking');
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
 let departureAt=null, state, stream, near, selectedPoint, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
@@ -1017,8 +1029,8 @@ $('landmarks').replaceChildren(...Object.entries(POINT_GROUP_TITLES).map(([group
 canvas.onclick=event=>{
   if(openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
   const box=canvas.getBoundingClientRect();
-  const mapX=(event.clientX-box.left)*canvas.width/box.width;
-  const mapY=(event.clientY-box.top)*canvas.height/box.height;
+  const mapX=(event.clientX-box.left)*mapWidth/box.width;
+  const mapY=(event.clientY-box.top)*mapHeight/box.height;
   const x=Math.floor(mapX/TILE),y=Math.floor(mapY/TILE);
   const p=state.players.find(player=>player.id===state.you);
   if(!p)return;
@@ -1089,14 +1101,16 @@ function frame(t){
   }else if(state.phase==='expired'||state.phase==='left')$('clock').textContent='0:00';
   const progress=opening?Math.min(1,Math.max(0,(t-openingAt)/OPENING_MS)):1;
   const read=state.notebook.map(clue=>clue.id);
+  g.setTransform(canvas.width/mapWidth,0,0,canvas.height/mapHeight,0,0);
+  g.imageSmoothingEnabled=false;
   if(opening&&!reduced){
     const travel=Math.min(1,Math.max(0,(progress-.10)/.80));
     const ease=travel*travel*(3-2*travel);
     const zoom=.73+.27*ease;
     g.save();
-    g.translate(canvas.width/2,canvas.height/2);
+    g.translate(mapWidth/2,mapHeight/2);
     g.scale(zoom,zoom);
-    g.translate(-canvas.width/2-9*(1-ease),-canvas.height/2+21*(1-ease));
+    g.translate(-mapWidth/2-9*(1-ease),-mapHeight/2+21*(1-ease));
     drawMap(g,state.players,state.you,near,t,state.solved,read,progress>.88);
     g.restore();
   }else{
