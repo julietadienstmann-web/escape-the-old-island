@@ -11,7 +11,7 @@ A pontuação dá 10 por pista inédita de um enigma, 100 pelo farol, 100 pela c
 
 ## Jogar sozinho
 
-Na tela inicial, escolha **Jogar sozinho**. Os dois enigmas, o mapa e os 20 minutos são os mesmos. As pistas entram no seu diário e o resultado aparece ao final. A partida solo fica nesta aba, sem convite e sem conexão com o serviço de salas. O placar de um evento inclui as pontuações das equipes que entraram pelos convites do painel.
+Na tela inicial, escolha **Jogar sozinho**. Os dois enigmas, o mapa e os 20 minutos são os mesmos. As pistas entram no seu diário e o resultado aparece ao final. Briefings aparecem ao iniciar, ao liberar a carga e antes do embarque. Use **Ver a missão atual** para reler as instruções e **Pontos do mapa** para ir aos marcos. A partida solo fica nesta aba, sem convite e sem conexão com o serviço de salas. O placar de um evento inclui as pontuações das equipes que entraram pelos convites do painel.
 
 ## Dados e conexão
 

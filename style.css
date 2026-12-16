@@ -78,3 +78,10 @@ th{font-size:.82rem;color:var(--muted)}
 .invite-card button{font-size:.8rem}
 
 #play-solo{margin-top:.35rem}
+
+.landmark-panel{margin-top:.65rem;padding:.55rem .7rem;border:1px solid var(--border);background:var(--surface)}
+.landmark-panel summary{cursor:pointer;color:var(--mint);font-weight:700}
+.landmarks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.4rem;margin-top:.55rem}
+.landmarks button{text-align:left;font-size:.82rem}
+.briefing ol{padding-left:1.4rem}
+.briefing li{margin:.35rem 0}

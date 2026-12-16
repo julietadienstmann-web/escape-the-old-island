@@ -1,5 +1,5 @@
 import { TILE, distance, objects, walkable } from './world.mjs';
-import { drawCover, drawMap } from './art.mjs';
+import { drawCover, drawMap } from './art.mjs?v=3';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=2';
 
 const $=id=>document.getElementById(id);
@@ -8,7 +8,25 @@ const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
 let state, stream, near, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
-let eventView, eventCode, eventHash='', eventTimer, eventSequence=0;
+let eventView, eventCode, eventHash='', eventTimer, eventSequence=0, pendingBrief=null;
+const briefings=[
+  {
+    title:'Acendam o farol',
+    intro:'A balsa aguarda um sinal de quatro símbolos. O protocolo ficou espalhado pela ilha.',
+    steps:['Leiam o diário do faroleiro, a placa do mirante e a mensagem da casa de rádio.','Juntem as três pistas e acionem o painel do farol.'],
+    first:'Explorar a ilha'
+  },{
+    title:'Preparem a carga',
+    intro:'A luz acendeu. A balsa só aceita dois volumes autorizados para a travessia.',
+    steps:['Leiam o manifesto e a lista do posto de inspeção.','Cruzem as regras com as opções no galpão e selecionem a carga.'],
+    first:'Procurar as pistas'
+  },{
+    title:'A balsa está pronta',
+    intro:'O farol e a carga foram aprovados. A travessia para o Poppers 2.0 está liberada.',
+    steps:['Sigam até a balsa no cais, ao leste do mapa.','Ao se aproximarem, abram a opção Embarcar para concluir a partida.'],
+    first:'Seguir até a balsa'
+  }
+];
 drawCover($('cover'));
 const query=new URL(location.href).searchParams;
 const invitedRoom=query.get('ilha');
@@ -32,7 +50,7 @@ function button(title,action,klass){
 const api=(path,data)=>rpc(path,data,invitedEvent);
 const action=(name,data={})=>api('/action',{action:name,room:state.code,...data});
 function receive(next){
-  const last=state?.phase;
+  const last=state?.phase, lastStage=state?.solved.length;
   state=next;skew=Date.now()-next.serverTime;
   const hash=JSON.stringify([next.phase,next.you,next.host,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.online])]);
   if(hash!==rendered){
@@ -40,6 +58,7 @@ function receive(next){
     $('room-code').textContent=next.solo?'Solo':next.code;
     $('room-kind').textContent=next.solo?'Partida individual':'Sala online';
     $('invite').hidden=Boolean(next.solo);
+    $('briefing-help').hidden=next.phase!=='active';
     $('room-points').textContent=(next.team?'Equipe '+next.team+' · ':'')+next.points+' pts';
     $('open-ranking').hidden=!next.eventCode;
     $('objective').textContent=next.phase==='waiting'?'Aguardando a equipe':
@@ -60,8 +79,12 @@ function receive(next){
       return details;
     }));
     $('empty').hidden=next.notebook.length>0;
-    if(modalPuzzle&&next.solved.includes(modalPuzzle)){modalPuzzle=null;if(dialog.open)dialog.close();}
-    if(finished&&next.phase!==last)showReport();
+    if(next.phase==='active'&&(last!=='active'||next.solved.length!==lastStage)){
+      pendingBrief=next.solved.length;
+      if(modalPuzzle&&next.solved.includes(modalPuzzle)&&dialog.open)dialog.close();
+      else openPendingBrief();
+    }
+    if(finished&&next.phase!==last){pendingBrief=null;showReport();}
   }
 }
 function listen(){
@@ -81,7 +104,8 @@ async function join(){
 function showGame(joined){
   rendered='';
   stopEvent();$('lobby').hidden=true;$('game').hidden=false;
-  receive(joined);listen();canvas.focus({preventScroll:true});
+  pendingBrief=null;
+  canvas.focus({preventScroll:true});receive(joined);listen();
 }
 $('play-solo').onclick=()=>{
   $('lobby-error').textContent='';
@@ -91,7 +115,7 @@ $('play-solo').onclick=()=>{
 $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 $('leave').onclick=()=>{
-  stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;
+  stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
   $('game').hidden=true;$('lobby').hidden=false;$('connection').textContent='';
 };
 $('invite').onclick=async()=>{
@@ -194,21 +218,44 @@ $('scores-copy').onclick=()=>copyText(eventView.ranking.map(row=>
   row.rank+'º · Equipe '+row.team+' · '+row.points+' pts').join('\n'),'Resultados copiados.');
 $('event-back').onclick=()=>{
   stopEvent();
-  if(state)$('game').hidden=false;
+  if(state){$('game').hidden=false;openPendingBrief();}
   else $('lobby').hidden=false;
 };
 $('open-ranking').onclick=()=>openEvent(state.eventCode);
 if(invitedEvent&&!invitedRoom)openEvent(invitedEvent);
-function show(label,title,copy,body){
+function show(label,title,copy,body,returnText='Voltar ao mapa',returnStyle='quiet'){
   const section=$('panel-content');
   section.replaceChildren(node('div',label,'kicker'),node('h2',title),node('p',copy));
   section.children[1].id='dialog-title';
   if(body)section.append(body);
-  section.append(button('Voltar ao mapa',()=>dialog.close(),'quiet'));
+  section.append(button(returnText,()=>dialog.close(),returnStyle));
   if(!dialog.open)dialog.showModal();
   keyHeld=null;goal=null;
 }
-dialog.addEventListener('close',()=>{modalPuzzle=null;keyHeld=null;if(state)canvas.focus({preventScroll:true});});
+function showBriefing(step){
+  const phase=briefings[step];
+  const intro=state.solo?['Leia o diário do faroleiro, a placa do mirante e a mensagem da casa de rádio.','Junte as três pistas e acione o painel do farol.']:phase.steps;
+  const body=node('div',undefined,'briefing');
+  const steps=node('ol');
+  steps.append(...(state.solo&&step===0?intro:phase.steps).map(text=>node('li',text)));
+  body.append(steps);
+  if(step===0){
+    body.append(node('p','Use setas ou WASD para andar. Ao se aproximar de um objeto, aperte X para interagir. Você também pode escolher um destino em Pontos do mapa.','status'));
+    body.append(node('p','Seu tempo começa quando a rodada é iniciada e continua enquanto você lê o briefing.','status'));
+  }
+  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,body,phase.first,'primary');
+}
+function openPendingBrief(){
+  if(pendingBrief===null||dialog.open||!state||state.phase!=='active'||$('game').hidden)return;
+  const step=pendingBrief;pendingBrief=null;
+  showBriefing(step);
+}
+$('briefing-help').onclick=()=>{if(state?.phase==='active')showBriefing(state.solved.length);};
+dialog.addEventListener('close',()=>{
+  modalPuzzle=null;keyHeld=null;
+  if(state)canvas.focus({preventScroll:true});
+  openPendingBrief();
+});
 function showReport(){
   const won=state.phase==='won';
   const body=node('div');
@@ -248,7 +295,7 @@ function showPuzzle(view){
     try{
       const result=await action('solve',{object:view.id,choices});
       feedback.textContent=result.message;
-      if(result.solved&&dialog.open)dialog.close();
+      if(result.solved&&modalPuzzle===view.id&&dialog.open)dialog.close();
     }catch(error){feedback.textContent=error.message;}
     finally{update();}
   },'primary');
@@ -296,6 +343,13 @@ function route(start,target){
   }
   return null;
 }
+$('landmarks').replaceChildren(...objects.map(o=>button(
+  o.title,()=>{
+    if(state?.phase!=='active')return;
+    goal={x:o.x,y:o.y,radius:2,object:o};
+    canvas.focus({preventScroll:true});
+  },'quiet'
+)));
 canvas.onclick=event=>{
   if(state?.phase!=='active')return;
   const box=canvas.getBoundingClientRect();
@@ -333,6 +387,6 @@ function frame(t){
     const left=state.deadline?Math.max(0,Math.ceil((state.deadline-Date.now()+skew)/1000)):1200;
     $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
   }else if(state.phase==='expired')$('clock').textContent='0:00';
-  drawMap(g,state.players,state.you,near,reduced?0:t,state.solved);
+  drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,state.notebook.map(clue=>clue.id));
 }
 requestAnimationFrame(frame);
