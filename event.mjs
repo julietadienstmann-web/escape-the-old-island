@@ -1,4 +1,4 @@
-import { clues, puzzles, validate } from './puzzles.mjs';
+import { clues, puzzles, validate } from './puzzles.mjs?v=11';
 import { AVATARS, nameKey, safeName } from './names.mjs';
 import { roomCode } from './room-code.mjs';
 import { MAX_PLAYERS, SPAWN, distance, objects, walkable } from './world.mjs';

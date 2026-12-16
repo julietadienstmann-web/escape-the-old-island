@@ -1,26 +1,26 @@
 export const clues = {
   notice:'A balsa parte em 20 minutos. Primeiro reativem o farol. Depois preparem uma carga de dois volumes para atravessar até o Poppers 2.0. Há pistas separadas pelo mapa. Ao lerem uma, ela fica disponível para todo o grupo no diário de bordo.',
-  log:'A Bússola vem antes da Onda no protocolo de sinalização.',
-  lookout:'No código de partida, a Lua vem imediatamente depois da Onda.',
-  radio:'Canal da balsa · A luz do Farol sempre é o quarto sinal.',
+  log:'No código do painel, o símbolo Bússola aparece antes do símbolo Onda.',
+  lookout:'No código do painel, o símbolo Lua vem logo depois do símbolo Onda, sem outro símbolo entre os dois.',
+  radio:'No painel, o símbolo Farol ocupa a quarta e última posição do código.',
   manifest:'Transportem exatamente um registro e uma ferramenta. As duas caixas juntas podem pesar até 6 unidades. Apenas volumes com a inspeção vigente podem embarcar.',
   inspection:'Caderno, Rádio e Bateria estão com a inspeção em dia. A inspeção do Atlas venceu na última virada de maré.'
 };
 
 export const puzzles = [
   {
-    id:'beacon', title:'Acendam o farol', prompt:'Selecione os quatro símbolos da esquerda para a direita, na ordem indicada pelas pistas.',
+    id:'beacon', title:'Acendam o farol', prompt:'Monte o código usando as três pistas. Clique nos símbolos na ordem em que devem aparecer no painel, do 1º ao 4º.',
     options:[['wave','Onda','≈'],['moon','Lua','☾'],['compass','Bússola','✧'],['light','Farol','◉']],
     count:4, needs:['log','lookout','radio'], answer:['compass','wave','moon','light'], ordered:true,
-    hints:['Tratem Onda e Lua como um bloco. Reservem primeiro o último espaço.', 'O final é Farol. Antes dele, leiam Bússola → Onda → Lua.'],
-    success:'A sequência acendeu o farol. O painel de carregamento do cais está liberado.'
+    hints:['Onda e Lua precisam ficar juntas, com Onda à esquerda da Lua. O símbolo Farol fica na quarta posição.', 'No painel, selecione os símbolos nesta ordem: 1º Bússola, 2º Onda, 3º Lua e 4º Farol.'],
+    success:'O código está certo e o farol acendeu. Agora vocês podem preparar as caixas no Galpão de carregamento.'
   },
   {
     id:'cargo', title:'Preparem o embarque', prompt:'Escolha duas caixas. O manifesto indica os tipos e o peso permitidos. O posto de inspeção informa quais caixas estão autorizadas.',
     options:[['atlas','Atlas · registro · 4','▤'],['logbook','Caderno · registro · 4','▧'],
       ['radio','Rádio · ferramenta · 2','▣'],['battery','Bateria · ferramenta · 3','▰']],
     count:2, needs:['manifest','inspection'], answer:['logbook','radio'], ordered:false,
-    hints:['Cruzem as regras de peso e tipo com a lista de inspeção da maré atual.', 'O Atlas perdeu a validade. Com o Caderno de 4 unidades, só o Rádio de 2 cabe.'],
+    hints:['Escolha uma caixa de registro e uma de ferramenta. Elimine as que estão com a inspeção vencida e some os pesos das duas caixas escolhidas. O total pode ser de até 6 unidades.', 'Escolha o Caderno (4 unidades) e o Rádio (2 unidades). O Atlas está com a inspeção vencida, e a Bateria passaria do limite de peso se fosse junto com o Caderno.'],
     success:'Os dois volumes foram aceitos. Reúnam-se no cais e embarquem.'
   }
 ];

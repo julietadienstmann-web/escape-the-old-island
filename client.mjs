@@ -1,7 +1,8 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs';
 import { drawMap } from './art.mjs?v=7';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=9';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=11';
+import { prepareIntro, playIntro, stopIntro } from './intro-audio.mjs';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 
@@ -15,8 +16,8 @@ let eventView, eventCode, eventHash='', eventTimer, eventSequence=0, pendingBrie
 const briefings=[
   {
     title:'Acendam o farol',
-    intro:'A balsa aguarda um sinal de quatro símbolos. O protocolo ficou espalhado pela ilha.',
-    steps:['No menu Pontos do mapa, procure o Diário do faroleiro, a Placa do mirante e a Casa de rádio. Cada local dá uma informação sobre a ordem dos sinais.','Com as três pistas no Diário de bordo, vá ao Painel do farol e selecione os quatro símbolos na ordem que descobriu.'],
+    intro:'Para acender o farol, monte um código de quatro símbolos. Cada pista ajuda a descobrir a posição de um símbolo no código.',
+    steps:['No menu Pontos do mapa, procure o Diário do faroleiro, a Placa do mirante e a Casa de rádio. Cada local dá uma instrução sobre a ordem dos símbolos.','Com as três pistas no Diário de bordo, vá ao Painel do farol. Clique no primeiro símbolo do código, depois no segundo, no terceiro e no quarto.'],
     first:'Explorar a ilha'
   },{
     title:'Preparem a carga',
@@ -32,7 +33,7 @@ const briefings=[
 ];
 const query=new URL(location.href).searchParams;
 let invitedRoom=query.get('ilha'), invitedEvent=query.get('evento');
-let mode='home', welcomeSeen=false;
+let mode='home', welcomeSeen=false, introStarted=false;
 canOrganize().then(allowed=>{
   if(allowed)entry('organizer');
   else if(query.has('organizar')){
@@ -124,6 +125,10 @@ function receive(next){
     canvas.focus({preventScroll:true});
   }
   state=next;skew=Date.now()-next.serverTime;
+  if(next.phase==='active'&&!next.admin&&!introStarted){
+    introStarted=true;
+    playIntro();
+  }
   const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
@@ -174,6 +179,7 @@ function listen(){
 async function join(){
   $('lobby-error').textContent='';
   $('join').disabled=true;
+  prepareIntro();
   try{
     rendered='';
     if(mode==='solo'){showGame(startSolo(profile()));return;}
@@ -185,12 +191,13 @@ async function join(){
 function showGame(joined){
   rendered='';
   stopEvent();$('lobby').hidden=true;$('game').hidden=false;
-  pendingBrief=null;welcomeSeen=false;
+  pendingBrief=null;welcomeSeen=false;introStarted=false;
   canvas.focus({preventScroll:true});receive(joined);listen();
 }
 $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 function closeGame(){
+  stopIntro();
   stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
   if(dialog.open)dialog.close();
   $('game').hidden=true;$('connection').textContent='';
@@ -478,12 +485,16 @@ async function inspect(target=near){
 }
 function showPuzzle(view){
   const choices=[], body=node('div'), row=node('div',undefined,'choices row');
-  const selection=node('p',undefined,'selection');
+  const selection=node(view.ordered?'ol':'p',undefined,view.ordered?'signal-slots':'selection');
+  if(view.ordered){
+    selection.setAttribute('aria-label','Ordem dos símbolos no código');
+    for(let index=0;index<view.count;index++)selection.append(node('li'));
+  }
   const note=node('p',view.missing.length?'Ainda faltam pistas: '+view.missing.join(', ')+'. Abra Pontos do mapa para encontrar esses locais.':'Todas as pistas estão no Diário de bordo. Consulte o diário para montar a resposta.');
   const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
   const controls=node('div',undefined,'row');
   const undo=button('Limpar seleção',()=>{choices.length=0;update();});
-  const submit=button('Enviar à Central',async()=>{
+  const submit=button(view.ordered?'Confirmar código':'Confirmar carga',async()=>{
     submit.disabled=true;
     try{
       const result=await action('solve',{object:view.id,choices});
@@ -499,7 +510,12 @@ function showPuzzle(view){
     finally{hint.disabled=false;}
   });
   function update(){
-    selection.textContent=choices.map(id=>view.options.find(([key])=>key===id)[1].split(' · ')[0]).join(view.ordered?' → ':' + ');
+    const chosen=choices.map(id=>view.options.find(([key])=>key===id)[1].split(' · ')[0]);
+    if(view.ordered){
+      for(const [index,slot] of [...selection.children].entries()){
+        slot.replaceChildren(node('span',(index+1)+'º símbolo'),node('strong',chosen[index]??'Vazio'));
+      }
+    }else selection.textContent=chosen.join(' + ');
     for(const choice of row.children)choice.setAttribute('aria-pressed',String(choices.includes(choice.dataset.choice)));
     submit.disabled=choices.length!==view.count;
   }

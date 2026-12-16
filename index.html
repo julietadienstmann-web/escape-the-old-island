@@ -5,9 +5,9 @@
 <title>Escape The Old Island — Rumo ao Poppers 2.0</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=10.2">
-<header class="top"><span class="brand"><img src="./poppers2.png" width="854" height="660" alt="">POPPERS 2.0</span><span id="connection" role="status"></span></header>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="./style.css?v=11">
+<header class="top"><span class="brand"><img src="./poppers2.png" width="854" height="660" alt="">POPPERS 2.0</span><div class="top-tools"><span id="connection" role="status"></span><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden>Música ligada</button></div></header>
 <main>
 <section id="lobby" class="lobby">
   <div class="cover"><img src="./capa-ilha.jpg" width="680" height="800" alt="Ilha tropical com farol e trilhas em pixel art"></div>
@@ -90,7 +90,7 @@
   </div>
 </section>
 </main>
-<dialog id="panel" aria-labelledby="dialog-title"><section id="panel-content"></section></dialog>
+<dialog id="panel" aria-labelledby="dialog-title"><section id="panel-content"></section><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden>Música ligada</button></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=10"></script>
+<script type="module" src="./client.mjs?v=11"></script>
 </html>
