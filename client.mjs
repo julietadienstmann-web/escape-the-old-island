@@ -2,7 +2,7 @@ import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=39';
 import { drawMap } from './art.mjs?v=39';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=39';
-import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
+import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=40';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 import { clues as clueCopy, puzzles } from './puzzles.mjs?v=35';
@@ -195,7 +195,10 @@ function receive(next){
       pendingBrief=null;
       endOpening();
       if(!next.admin){
-        if(next.phase==='expired'&&!$('game').hidden)playTimeUp();
+        if(!$('game').hidden){
+          if(next.phase==='expired')playTimeUp();
+          if(next.phase==='won')playDeparture();
+        }
         if(next.phase==='won'&&!reduced&&!$('game').hidden){
           departureAt=performance.now();
           goal=null;keyHeld=null;

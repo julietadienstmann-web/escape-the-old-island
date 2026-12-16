@@ -1,7 +1,7 @@
 const preference='escape-island.music-muted';
 const AudioEngine=window.AudioContext??window.webkitAudioContext;
 const buttons=[...document.querySelectorAll('[data-music-toggle]')];
-const tracks={intro:'./poppers-abertura.wav?v=16',timeUp:'./poppers-tempo-esgotado.wav'};
+const tracks={intro:'./poppers-abertura.wav?v=16',timeUp:'./poppers-tempo-esgotado.wav',departure:'./poppers-partida-da-balsa.wav'};
 const recordings=new Map();
 let muted=false, context, volume, playing, request=null;
 
@@ -62,6 +62,11 @@ export function playIntro(){return playMusic('intro');}
 export function playTimeUp(){
   stopMusic();
   return playMusic('timeUp');
+}
+
+export function playDeparture(){
+  stopMusic();
+  return playMusic('departure');
 }
 
 export function stopMusic(){
