@@ -185,13 +185,19 @@ html{scrollbar-gutter:stable}
 #game .summary{height:4.5rem;margin-bottom:.55rem}
 #game #objective{overflow-wrap:anywhere}
 .map-toolbar{
-  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.55rem;align-items:center;
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:.7rem;align-items:center;
   min-height:3rem;padding:.25rem 0;
 }
 .map-toolbar .status{font-size:.83rem;line-height:1.2;margin:0;min-height:0}
-.map-toolbar small{font-size:.73rem}
-.movement{gap:.22rem}
-.movement button{width:30px;height:30px;padding:0;font-weight:650}
+.movement{display:flex;align-items:center;gap:.55rem}
+#movement-label{font-size:.76rem;line-height:1.12;color:var(--text);font-weight:650}
+#movement-label small{display:block;font-weight:500;font-size:.72rem;margin-top:.18rem}
+.arrow-pad{display:grid;grid-template-columns:repeat(3,27px);grid-template-rows:repeat(2,25px);gap:2px}
+.arrow-pad button{width:27px;height:25px;padding:0;font-weight:650}
+.arrow-pad button:first-child{grid-column:2;grid-row:1}
+.arrow-pad button:nth-child(2){grid-column:1;grid-row:2}
+.arrow-pad button:nth-child(3){grid-column:2;grid-row:2}
+.arrow-pad button:nth-child(4){grid-column:3;grid-row:2}
 .landmark-panel{padding:.46rem .55rem;background:var(--surface);border:1px solid var(--border)}
 .landmark-panel h3{font-size:.76rem;color:var(--mint);margin-bottom:.3rem}
 .landmarks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.27rem}
@@ -220,10 +226,10 @@ html{scrollbar-gutter:stable}
   .game-grid{grid-template-columns:1fr}
   .game-grid .sidebar{grid-template-columns:1fr}
   .map-toolbar{grid-template-columns:auto minmax(0,1fr)}
-  .map-toolbar small{display:none}
 }
 @media(max-width:460px){
   .landmarks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #movement-label{max-width:6rem}
   .room-panel #crew{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 

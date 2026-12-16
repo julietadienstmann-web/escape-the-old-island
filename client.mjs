@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=14';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=18';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=19';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -442,12 +442,12 @@ function listSteps(items){
 }
 function showControls(initial=false){
   const body=listSteps([
-    'Clique em um dos Pontos do mapa para o avatar caminhar até lá e abrir a pista ou o desafio ao chegar.',
-    'Para andar por conta própria, use as setas, WASD ou clique no mapa. Perto de um objeto, aperte X ou clique no aviso que aparece sobre o mapa.',
-    'Comece pelo Aviso de embarque, perto de onde você aparece. Depois procure as três pistas do farol.',
-    'As pistas ficam no Diário de bordo. Em equipe, basta uma pessoa ler para todos poderem consultar.'
+    'Para andar, use as setas do teclado ou as teclas W, A, S e D. Você também pode usar as setas abaixo do mapa ou clicar no chão da ilha.',
+    'Para ir direto a um local, clique nele em Pontos do mapa. A pista ou o desafio abre quando você chega.',
+    'Se chegar por conta própria, aperte X ou clique no aviso sobre o mapa. Comece pelo Aviso de embarque.',
+    'As pistas lidas por qualquer pessoa da equipe ficam no Diário de bordo.'
   ]);
-  show('Guia da ilha','Como jogar','O relógio corre durante a rodada. Use Missão atual para consultar os próximos passos.',body,
+  show('Guia da ilha','Como jogar','Use Missão atual para ver qual é o próximo objetivo.',body,
     initial?'Explorar a ilha':'Voltar ao mapa',initial?'primary':'quiet');
 }
 function showWelcome(){

@@ -24,7 +24,7 @@ export function createEvent(code,count,publish,now=Date.now){
   }
   function startRoom(room,start){
     room.played=room.members.size>0;room.phase='active';room.started=start;room.deadline=start+ROUND;
-    room.notice='Sinal aberto. Procurem o aviso de embarque e dividam a busca.';
+    room.notice='';
   }
   function points(room){
     const evidence=[...room.read].filter(id=>SCORED_CLUES.has(id)).length;
