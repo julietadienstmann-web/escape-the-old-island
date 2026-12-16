@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, FERRY, BOARDING_TILES, distance, objects, walkable } from './world.mjs?v=43';
 import { drawMap } from './art.mjs?v=43';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=45';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=46';
 import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=45';
 import { ROUND_MINUTES, OPENING_MS } from './round-timing.mjs?v=45';
 import { formatInvite, parseInvite } from './room-code.mjs';
@@ -115,6 +115,9 @@ function profile(){
   return {avatar:chosenAvatar,nick:nick?safeName(nick,'nick'):''};
 }
 const formatMinutes=minutes=>minutes+(minutes===1?' minuto':' minutos');
+function formatElapsed(elapsed){
+  return elapsed==null?'—':Math.floor(elapsed/60000)+':'+String(Math.floor(elapsed/1000)%60).padStart(2,'0')+'.'+String(elapsed%1000).padStart(3,'0');
+}
 const roomPhases={waiting:'Aguardando',active:'Jogando',expired:'Tempo esgotado',won:'Embarcou',left:'Equipe desistiu'};
 function receive(next){
   if(next.removed){
@@ -406,6 +409,11 @@ function roomCard(eventCode,room,closed=false,opening=false){
     enter.setAttribute('aria-label',enter.textContent+' em '+room.name);
     controls.append(copy,enter);
     header.append(controls);
+  }else if(room.points!==undefined&&room.roster.length){
+    const result=node('div',undefined,'invite-result');
+    result.append(node('span',room.points+' pts'));
+    if(room.phase==='won'&&room.elapsed!=null)result.append(node('span',formatElapsed(room.elapsed)));
+    header.append(result);
   }
   card.append(header);
   if(!room.roster.length){
@@ -437,20 +445,23 @@ function board(view){
   const activeRooms=view.rooms.filter(room=>['active','waiting'].includes(room.phase));
   const archivedRooms=view.rooms.filter(room=>!['active','waiting'].includes(room.phase));
   const title='Rodada '+(view.round??1);
-  $('event-status').textContent=view.complete?(view.organizer?title+' encerrada. Você já pode criar salas para a próxima rodada.':'Todas as salas desta rodada terminaram.'):
+  $('event-status').textContent=view.complete?(view.organizer?title+' encerrada. Próxima rodada: '+formatMinutes(view.nextDurationMinutes??ROUND_MINUTES)+'.':'Todas as salas desta rodada terminaram.'):
     view.opening?'Abertura em andamento. O relógio começa assim que a música terminar.':
     view.started?(view.organizer&&view.durationMinutes?'Rodada em andamento · '+formatMinutes(view.durationMinutes)+' de duração total.':'Rodada em andamento. Os pontos são atualizados durante o jogo.'):
-    view.organizer?title+' · Distribua os códigos e inicie quando os grupos estiverem prontos.':'A rodada ainda não começou.';
+    view.organizer?title+' · '+formatMinutes(view.durationMinutes??ROUND_MINUTES)+' na largada. Distribua os códigos e inicie quando os grupos estiverem prontos.':'A rodada ainda não começou.';
   if(eventHash===hash)return;
   eventHash=hash;
   $('event-title').textContent=view.organizer?'Painel da organização':view.complete?'Ranking final':'Ranking do evento';
   $('event-start').hidden=!view.organizer||view.started;
-  $('extend-event').hidden=!view.organizer||!view.started||view.complete||!view.rooms.some(room=>room.phase==='active');
+  $('extend-event').hidden=!view.organizer;
   $('add-room').hidden=!view.organizer;
   $('team-invites').hidden=!view.organizer;
   $('copy-codes').hidden=!view.organizer||!activeRooms.length;
   $('no-active-rooms').hidden=activeRooms.length>0;
-  $('finished-games').hidden=!view.organizer||!archivedRooms.length;
+  $('finished-games').hidden=!view.organizer;
+  $('show-finished').hidden=!view.organizer;
+  $('show-finished').textContent='Equipes encerradas ('+archivedRooms.length+')';
+  $('no-finished-rooms').hidden=archivedRooms.length>0;
   if(!previous||previous.code!==view.code||previous.organizer!==view.organizer||previous.opening!==view.opening||JSON.stringify(previous.rooms)!==JSON.stringify(view.rooms)){
     $('event-rooms').replaceChildren(...(view.organizer?activeRooms.map(room=>roomCard(view.code,room,false,view.opening)):[]));
     $('finished-rooms').replaceChildren(...(view.organizer?archivedRooms.sort((a,b)=>(b.round??1)-(a.round??1)).map(room=>roomCard(view.code,room,true)):[]));
@@ -483,7 +494,7 @@ function renderRanking(){
   $('no-ranking').textContent='Ainda não há equipes no ranking desta rodada.';
   $('event-ranking').replaceChildren(...ranking.map(row=>{
     const tr=node('tr');
-    const elapsed=row.elapsed===null?'—':Math.floor(row.elapsed/60000)+':'+String(Math.floor(row.elapsed/1000)%60).padStart(2,'0')+'.'+String(row.elapsed%1000).padStart(3,'0');
+    const elapsed=formatElapsed(row.elapsed);
     const team=node('th',undefined,'ranking-team');
     team.scope='row';
     team.append(node('span',row.name,'ranking-name'));
@@ -524,7 +535,7 @@ function openEvent(code,seed){
   $('event-title').textContent=seed?.organizer?'Painel da organização':'Ranking do evento';
   $('event-status').textContent='Carregando ranking…';
   $('event-feedback').textContent='';
-  $('event-start').hidden=true;$('extend-event').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('finished-games').hidden=true;$('ranking-rounds').hidden=true;$('ranking-rounds').replaceChildren();$('scores-copy').hidden=true;
+  $('event-start').hidden=true;$('extend-event').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('finished-games').hidden=true;$('show-finished').hidden=true;$('ranking-rounds').hidden=true;$('ranking-rounds').replaceChildren();$('scores-copy').hidden=true;
   $('event-ranking').replaceChildren();$('no-ranking').hidden=true;
   if(seed)board(seed);
   else refreshEvent(sequence);
@@ -545,6 +556,8 @@ $('event-start').onclick=async()=>{
   finally{control.disabled=false;}
 };
 $('extend-event').onclick=()=>{
+  const {complete,started,round,durationMinutes,nextDurationMinutes}=eventView;
+  const target=round+Number(complete);
   const body=node('div');
   const form=node('form');
   const label=node('label','Minutos adicionais');label.htmlFor='extra-minutes';
@@ -558,14 +571,26 @@ $('extend-event').onclick=()=>{
     confirm.disabled=true;
     const minutes=input.valueAsNumber;
     try{
-      board(await api('/event/extend',{minutes}));
+      const updated=await api('/event/extend',{minutes,round:target});
+      board(updated);
       if(dialog.open)dialog.close();
-      $('event-feedback').textContent='A rodada ganhou '+formatMinutes(minutes)+'.';
+      $('event-feedback').textContent=updated.complete?'A próxima rodada começará com '+formatMinutes(updated.nextDurationMinutes)+'.':
+        updated.started?formatMinutes(minutes)+' a mais para todas as salas em andamento.':
+        'A rodada começará com '+formatMinutes(updated.durationMinutes)+'.';
     }catch(exception){error.textContent=exception.message;}
     finally{confirm.disabled=false;}
   };
-  show('Organização','Estender tempo da rodada','Os minutos extras serão adicionados ao mesmo tempo em todas as salas que ainda estão na rodada.',body,'Cancelar');
+  const duration=complete?nextDurationMinutes:durationMinutes;
+  const description=complete?'Ajuste a duração inicial da próxima rodada.':started?
+    'Os minutos extras entram ao mesmo tempo em todas as salas ainda abertas.':'Ajuste a duração inicial de todas as salas desta rodada.';
+  show('Organização','Estender tempo da rodada',description+' Duração atual: '+formatMinutes(duration??ROUND_MINUTES)+'.',body,'Cancelar');
   input.focus();
+};
+$('show-finished').onclick=()=>{
+  const heading=$('finished-title');
+  heading.focus({preventScroll:true});
+  const toolbar=document.querySelector('.event-toolbar');
+  window.scrollTo(0,window.scrollY+heading.getBoundingClientRect().top-toolbar.offsetHeight-12);
 };
 $('add-room').onclick=()=>{
   const body=node('form');
@@ -1058,7 +1083,7 @@ function frame(t){
   if(clockLabel.textContent!==caption)clockLabel.textContent=caption;
   if(state.phase==='active'||state.phase==='waiting'){
     const elapsedThrough=Math.max(state.started??0,Date.now()-skew);
-    const left=state.deadline?Math.max(0,Math.ceil((state.deadline-elapsedThrough)/1000)):ROUND_MINUTES*60;
+    const left=state.deadline?Math.max(0,Math.ceil((state.deadline-elapsedThrough)/1000)):(state.durationMinutes??ROUND_MINUTES)*60;
     $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
   }else if(state.phase==='expired'||state.phase==='left')$('clock').textContent='0:00';
   const progress=opening?Math.min(1,Math.max(0,(t-openingAt)/OPENING_MS)):1;

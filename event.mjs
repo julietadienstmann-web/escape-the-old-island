@@ -36,10 +36,11 @@ export function createEvent(code,count,publish,now=Date.now){
     const evidence=[...room.read].filter(id=>SCORED_CLUES.has(id)).length;
     return evidence*10+room.solved.size*100+(room.phase==='won'?50:0);
   }
+  const scoreTime=room=>room.lastScoreAt===null?null:room.lastScoreAt-room.started;
   function rankRooms(entries){
     const order=entries.filter(room=>room.played||room.members.size>0).map(room=>({
       team:room.team,name:room.teamName,size:room.members.size,phase:room.phase,points:points(room),
-      elapsed:room.lastScoreAt===null?null:room.lastScoreAt-room.started,
+      elapsed:scoreTime(room),
       participants:[...(room.phase==='waiting'?room.members:room.participants).values()]
         .map(({name,avatar})=>({name,avatar}))
     })).sort((a,b)=>b.points-a.points||(a.elapsed??Infinity)-(b.elapsed??Infinity)||a.team-b.team);
@@ -63,14 +64,16 @@ export function createEvent(code,count,publish,now=Date.now){
     const rankings=[...rounds].map(([number,entries])=>({number,ranking:rankRooms(entries)}));
     return {code:event.code,organizer:event.owner===id,started:event.started!==null,round:event.round,
       opening:event.started!==null&&now()<event.started,
-      durationMinutes:event.deadline===null?null:(event.deadline-event.started)/MINUTE_MS,
+      durationMinutes:(event.deadline===null?event.plannedDuration:event.deadline-event.started)/MINUTE_MS,
+      nextDurationMinutes:event.owner===id?event.plannedDuration/MINUTE_MS:undefined,
       complete:event.started!==null&&current.every(room=>finishedPhase(room.phase)),
       rooms:event.owner===id?[...rooms.values()].map(room=>({
         code:room.code,team:room.team,round:room.round,name:room.teamName,size:room.members.size,phase:room.phase,
         roster:finishedPhase(room.phase)
           ?[...room.participants.values()].map(({name,avatar})=>({name,avatar}))
           :[...room.members.values()].map(({id,name,avatar,online})=>({id,name,avatar,online})),
-        hasAdmin:Boolean(room.admin)})):[],
+        hasAdmin:Boolean(room.admin),
+        ...(finishedPhase(room.phase)?{points:points(room),elapsed:scoreTime(room)}:{})})):[],
       ranking:rankings.at(-1)?.ranking??[],rounds:rankings};
   }
   function advance(room,time=now()){
@@ -86,6 +89,7 @@ export function createEvent(code,count,publish,now=Date.now){
       you:player.slot, code:room.code, host:!room.eventCode&&room.host===player.slot,
       eventCode:room.eventCode, round:room.round, team:room.team, teamName:room.teamName, points:points(room), admin:player.admin===true,
       phase:room.phase, started:room.started, deadline:room.deadline, serverTime:now(), notice:room.notice,
+      durationMinutes:room.phase==='waiting'?event.plannedDuration/MINUTE_MS:undefined,
       solved:[...room.solved],
       players:[...room.members.values(),...(room.admin?[room.admin]:[])].map(p=>({id:p.slot,name:p.name,avatar:p.avatar,admin:p.admin===true,x:p.x,y:p.y,color:p.color,direction:p.direction,online:p.online,boarded:Boolean(p.boarded)})),
       passengers:room.passengers?.map(({slot,name,avatar,color})=>({id:slot,name,avatar,color}))??null,
@@ -201,7 +205,7 @@ export function createEvent(code,count,publish,now=Date.now){
     }
     throw fail('Ação desconhecida.');
   }
-  const event={code,owner:null,round:1,started:null,deadline:null};
+  const event={code,owner:null,round:1,started:null,deadline:null,plannedDuration:ROUND};
   function addRooms(count){
     for(let i=0;i<count;i++){
       const room=makeRoom(code,rooms.size+1,event.round);
@@ -301,7 +305,8 @@ export function createEvent(code,count,publish,now=Date.now){
       if(event.started===null){
         const current=[...rooms.values()].filter(room=>room.round===event.round);
         if(!current.some(room=>room.members.size))throw fail('Aguarde pelo menos uma equipe da rodada atual entrar.');
-        event.started=now()+OPENING_MS;event.deadline=event.started+ROUND;
+        event.started=now()+OPENING_MS;event.deadline=event.started+event.plannedDuration;
+        event.plannedDuration=ROUND;
         for(const room of current){startRoom(room,event.started,event.deadline);broadcast(room);}
       }
       return eventState(event,null);
@@ -318,17 +323,27 @@ export function createEvent(code,count,publish,now=Date.now){
       return eventState(event,null);
     }
     if(cmd==='/event/extend'&&owner){
-      if(event.started===null)throw fail('Inicie a rodada para adicionar tempo.');
       if(!Number.isSafeInteger(body.minutes)||body.minutes<=0)throw fail('Informe um número inteiro de minutos, a partir de 1.');
-      const deadline=event.deadline+body.minutes*MINUTE_MS;
-      if(!Number.isSafeInteger(deadline))throw fail('Informe um número menor de minutos.');
       const time=now();
       const active=[];
       for(const room of rooms.values()){
         if(advance(room,time))broadcast(room);
         if(room.phase==='active'&&room.round===event.round)active.push(room);
       }
-      if(!active.length)throw fail('A rodada já terminou.');
+      const forNextRound=event.started!==null&&!active.length;
+      if(body.round!==undefined&&body.round!==event.round+Number(forNextRound)){
+        throw fail('A rodada mudou. Feche a janela e abra Estender tempo novamente.');
+      }
+      const extra=body.minutes*MINUTE_MS;
+      if(!active.length){
+        const duration=event.plannedDuration+extra;
+        if(!Number.isSafeInteger(time+OPENING_MS+duration))throw fail('Informe um número menor de minutos.');
+        event.plannedDuration=duration;
+        for(const room of rooms.values())if(room.phase==='waiting')broadcast(room);
+        return eventState(event,null);
+      }
+      const deadline=event.deadline+extra;
+      if(!Number.isSafeInteger(deadline))throw fail('Informe um número menor de minutos.');
       event.deadline=deadline;
       for(const room of active){room.deadline=deadline;broadcast(room);}
       return eventState(event,null);
