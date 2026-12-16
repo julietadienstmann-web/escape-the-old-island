@@ -4,7 +4,7 @@ Escape room cooperativo de navegador. O painel cria ilhas independentes com até
 
 1. Abra o arquivo reservado da organização. No painel, escolha seis salas e clique em **Criar salas**.
 2. Mantenha a aba do painel aberta. Copie os códigos das salas e distribua um por equipe. A pessoa abre a página pública, escolhe **Entrar no jogo**, digita o código, confirma o nome da equipe, escolhe avatar e apelido e entra.
-3. O painel mostra quem entrou, a ocupação de cada sala e o estado da rodada. Quando os grupos estiverem prontos, clique em **Iniciar todas as salas**. A rodada dura até 20 minutos.
+3. O painel mostra quem entrou, a ocupação de cada sala e o estado da rodada. Quando os grupos estiverem prontos, clique em **Iniciar todas as salas**. A rodada começa com 20 minutos. Durante a partida, use **Estender tempo** para acrescentar minutos em todas as salas em andamento.
 4. Use **Entrar como Admin** para acompanhar uma sala, mesmo com cinco jogadores. O seu avatar está identificado como **ADMIN**. Você pode caminhar e ler pistas sem interferir no diário nem na pontuação. **Voltar ao painel** encerra a visita.
 5. Use **Gerenciar** ao lado de um participante para movê-lo a uma sala aberta com vaga ou removê-lo do evento. Avatar e apelido acompanham a pessoa na troca. As pistas e a pontuação ficam na equipe que as conquistou.
 6. Use **Copiar link do ranking** para acompanhar os pontos ou **Copiar resultados** para guardar o placar.

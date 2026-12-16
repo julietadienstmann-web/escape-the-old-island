@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=21';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=21';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=22';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -111,6 +111,7 @@ function profile(){
   const nick=$('nick').value.trim();
   return {avatar:chosenAvatar,nick:nick?safeName(nick,'nick'):''};
 }
+const formatMinutes=minutes=>minutes+(minutes===1?' minuto':' minutos');
 const roomPhases={waiting:'Aguardando',active:'Jogando',expired:'Tempo esgotado',won:'Embarcou',left:'Equipe desistiu'};
 function receive(next){
   if(next.removed){
@@ -123,6 +124,7 @@ function receive(next){
   }
   const transferred=state&&state.code!==next.code;
   const last=transferred?null:state?.phase, lastStage=transferred?null:state?.solved.length;
+  const extraMinutes=last==='active'&&next.phase==='active'?(next.deadline-state.deadline)/60000:0;
   if(transferred){
     stopEvent();
     $('game').hidden=false;
@@ -132,7 +134,7 @@ function receive(next){
   }
   state=next;skew=Date.now()-next.serverTime;
   startOpening();
-  const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
+  const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.deadline,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
     $('room-name').textContent=next.solo?'Partida individual':next.teamName;
@@ -145,7 +147,8 @@ function receive(next){
       next.phase==='won'?'Chegada ao Poppers 2.0':next.phase==='expired'||next.phase==='left'?'Fim do turno':
       next.solved.length===0?'Reativem o farol':next.solved.length===1?'Preparem a carga':'Reúnam-se no cais';
     for(const control of $('landmarks').children)control.disabled=next.phase!=='active'&&!next.admin;
-    if(!goal)message(transferred?'A organização moveu você para '+next.teamName+'.':next.notice);
+    if(extraMinutes>0)message('A organização adicionou '+formatMinutes(extraMinutes)+' à rodada.');
+    else if(!goal)message(transferred?'A organização moveu você para '+next.teamName+'.':next.notice);
     $('start').hidden=!(next.host&&next.phase==='waiting');
     const finished=['won','expired','left'].includes(next.phase);
     $('report').hidden=!finished||next.admin;
@@ -327,12 +330,13 @@ function board(view){
   eventView=view;
   const hash=JSON.stringify(view);
   $('event-status').textContent=view.complete?'Todas as salas terminaram.':
-    view.started?'Rodada em andamento. Os pontos são atualizados durante o jogo.':
+    view.started?(view.organizer&&view.durationMinutes?'Rodada em andamento · '+formatMinutes(view.durationMinutes)+' de duração total.':'Rodada em andamento. Os pontos são atualizados durante o jogo.'):
     view.organizer?'Distribua os códigos e inicie a rodada quando os grupos estiverem prontos.':'A rodada ainda não começou.';
   if(eventHash===hash)return;
   eventHash=hash;
   $('event-title').textContent=view.complete?'Ranking final':view.organizer?'Painel do evento':'Ranking do evento';
   $('event-start').hidden=!view.organizer||view.started;
+  $('extend-event').hidden=!view.organizer||!view.started||view.complete||!view.rooms.some(room=>room.phase==='active');
   $('add-room').hidden=!view.organizer||view.complete;
   $('team-invites').hidden=!view.organizer;
   $('copy-codes').hidden=!view.organizer;
@@ -403,7 +407,7 @@ function openEvent(code,seed){
   $('event-title').textContent='Painel do evento';
   $('event-status').textContent='Carregando ranking…';
   $('event-feedback').textContent='';
-  $('event-start').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('scores-copy').hidden=true;
+  $('event-start').hidden=true;$('extend-event').hidden=true;$('add-room').hidden=true;$('copy-codes').hidden=true;$('team-invites').hidden=true;$('scores-copy').hidden=true;
   $('event-ranking').replaceChildren();$('no-ranking').hidden=true;
   if(seed)board(seed);
   else refreshEvent(sequence);
@@ -422,6 +426,29 @@ $('event-start').onclick=async()=>{
   try{board(await api('/event/start',{event:eventCode}));}
   catch(error){$('event-feedback').textContent=error.message;}
   finally{control.disabled=false;}
+};
+$('extend-event').onclick=()=>{
+  const body=node('div');
+  const form=node('form');
+  const label=node('label','Minutos adicionais');label.htmlFor='extra-minutes';
+  const input=node('input');input.id='extra-minutes';input.type='number';input.min='1';input.step='1';input.value='5';input.required=true;
+  const error=node('p',undefined,'status');error.setAttribute('role','status');
+  const confirm=node('button','Adicionar tempo','primary');confirm.type='submit';
+  form.append(label,input,error,confirm);body.append(form);
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(confirm.disabled)return;
+    confirm.disabled=true;
+    const minutes=input.valueAsNumber;
+    try{
+      board(await api('/event/extend',{minutes}));
+      if(dialog.open)dialog.close();
+      $('event-feedback').textContent='A rodada ganhou '+formatMinutes(minutes)+'.';
+    }catch(exception){error.textContent=exception.message;}
+    finally{confirm.disabled=false;}
+  };
+  show('Organização','Estender tempo da rodada','Adicione o mesmo tempo a todas as salas que ainda estão jogando.',body,'Cancelar');
+  input.focus();
 };
 $('add-room').onclick=async()=>{
   const control=$('add-room');control.disabled=true;

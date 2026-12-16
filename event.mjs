@@ -26,8 +26,8 @@ export function createEvent(code,count,publish,now=Date.now){
     room.participants.set(nameKey(player.name),{id:player.id,name:player.name,avatar:player.avatar});
     room.played=true;
   }
-  function startRoom(room,start){
-    room.played=room.members.size>0;room.phase='active';room.started=start;room.deadline=start+ROUND;
+  function startRoom(room,start,deadline=start+ROUND){
+    room.played=room.members.size>0;room.phase='active';room.started=start;room.deadline=deadline;
     room.notice='';
     for(const player of room.members.values())remember(room,player);
   }
@@ -50,8 +50,9 @@ export function createEvent(code,count,publish,now=Date.now){
       previous=row;
       return {...row,rank};
     });
-    return {code:event.code,organizer:event.owner===id,started:Boolean(event.started),
-      complete:Boolean(event.started)&&entries.every(room=>['expired','won','left'].includes(room.phase)),
+    return {code:event.code,organizer:event.owner===id,started:event.started!==null,
+      durationMinutes:event.deadline===null?null:(event.deadline-event.started)/MINUTE,
+      complete:event.started!==null&&entries.every(room=>['expired','won','left'].includes(room.phase)),
       rooms:event.owner===id?entries.map(room=>({code:room.code,team:room.team,name:room.teamName,size:room.members.size,
         phase:room.phase,roster:[...room.members.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,online:p.online})),
         hasAdmin:Boolean(room.admin)})):[],ranking};
@@ -153,7 +154,7 @@ export function createEvent(code,count,publish,now=Date.now){
     }
     throw fail('Ação desconhecida.');
   }
-  const event={code,owner:null,started:null,codes:Array.from({length:count},(_,i)=>makeRoom(code,i+1).code)};
+  const event={code,owner:null,started:null,deadline:null,codes:Array.from({length:count},(_,i)=>makeRoom(code,i+1).code)};
 
   function join(id,roomCode,profile){
     if(removed.has(id))throw fail('A organização removeu você deste evento.');
@@ -244,18 +245,34 @@ export function createEvent(code,count,publish,now=Date.now){
       if(snapshot.complete)throw fail('Este evento já terminou. Crie outro para abrir mais salas.');
       const room=makeRoom(event.code,event.codes.length+1);
       event.codes.push(room.code);
-      if(event.started)startRoom(room,event.started);
+      if(event.started!==null)startRoom(room,event.started,event.deadline);
       return eventState(event,null);
     }
     if(cmd==='/event/start'&&owner){
-      if(!event.started){
+      if(event.started===null){
         if(![...rooms.values()].some(r=>r.members.size))throw fail('Aguarde pelo menos uma equipe entrar.');
-        event.started=now();
-        for(const room of rooms.values()){startRoom(room,event.started);broadcast(room);}
+        event.started=now();event.deadline=event.started+ROUND;
+        for(const room of rooms.values()){startRoom(room,event.started,event.deadline);broadcast(room);}
       }
       return eventState(event,null);
     }
     if(!body||typeof body!=='object'||Array.isArray(body))throw fail('Pedido inválido.');
+    if(cmd==='/event/extend'&&owner){
+      if(event.started===null)throw fail('Inicie a rodada para adicionar tempo.');
+      if(!Number.isSafeInteger(body.minutes)||body.minutes<=0)throw fail('Informe um número inteiro de minutos, a partir de 1.');
+      const deadline=event.deadline+body.minutes*MINUTE;
+      if(!Number.isSafeInteger(deadline))throw fail('Informe um número menor de minutos.');
+      const time=now();
+      const active=[];
+      for(const room of rooms.values()){
+        if(advance(room,time))broadcast(room);
+        if(room.phase==='active')active.push(room);
+      }
+      if(!active.length)throw fail('A rodada já terminou.');
+      event.deadline=deadline;
+      for(const room of active){room.deadline=deadline;broadcast(room);}
+      return eventState(event,null);
+    }
     if(cmd==='/admin/remove'&&owner)return managePlayer(body,true);
     if(cmd==='/admin/transfer'&&owner)return managePlayer(body,false);
     if(cmd==='/admin/enter'&&owner)return adminEnter(body.room);

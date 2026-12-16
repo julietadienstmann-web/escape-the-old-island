@@ -54,6 +54,7 @@
   <p id="event-status" class="status" role="status"></p>
   <div class="row event-actions">
     <button id="event-start" class="primary" hidden>Iniciar todas as salas</button>
+    <button id="extend-event" hidden>Estender tempo</button>
     <button id="add-room" hidden>Adicionar sala</button><button id="copy-codes" hidden>Copiar todos os códigos</button>
     <button id="ranking-copy">Copiar link do ranking</button>
     <button id="scores-copy" hidden>Copiar resultados</button>
@@ -112,5 +113,5 @@
 </main>
 <dialog id="panel" aria-labelledby="dialog-title" aria-describedby="dialog-copy"><button type="button" id="close-panel" class="quiet close-panel" aria-label="Fechar janela" title="Fechar janela">×</button><section id="panel-content"></section><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=21"></script>
+<script type="module" src="./client.mjs?v=22"></script>
 </html>
