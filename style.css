@@ -226,3 +226,15 @@ html{scrollbar-gutter:stable}
   .landmarks{grid-template-columns:repeat(2,minmax(0,1fr))}
   .room-panel #crew{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+.close-panel{
+  position:sticky;top:0;float:right;z-index:1;margin:0 0 .3rem .65rem;
+  display:grid;place-items:center;width:34px;height:34px;padding:0;
+  font:500 1.45rem/1 system-ui;background:var(--surface);
+}
+#panel.opening-brief[open]{animation:opening-fade .52s ease-out both}
+#panel.opening-brief[open]::backdrop{animation:opening-fade .52s ease-out both}
+@keyframes opening-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  #panel.opening-brief[open],#panel.opening-brief[open]::backdrop{animation:none}
+}

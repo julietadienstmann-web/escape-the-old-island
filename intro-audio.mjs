@@ -23,18 +23,28 @@ export function prepareIntro(){
       volume.connect(context.destination);
     }
     context.resume().catch(()=>{});
+    getRecording();
   }catch{}
+}
+
+function getRecording(){
+  if(!recording){
+    recording=fetch(new URL('./poppers-abertura.wav?v=16',import.meta.url))
+      .then(response=>{
+        if(!response.ok)throw Error('A música de abertura está indisponível.');
+        return response.arrayBuffer();
+      }).then(bytes=>context.decodeAudioData(bytes));
+    const load=recording;
+    load.catch(()=>{if(recording===load)recording=null;});
+  }
+  return recording;
 }
 
 export async function playIntro(){
   if(!context||request)return;
   const token=Symbol();
   request=token;
-  const load=recording??=fetch(new URL('./poppers-abertura.wav',import.meta.url))
-    .then(response=>{
-      if(!response.ok)throw Error('A música de abertura está indisponível.');
-      return response.arrayBuffer();
-    }).then(bytes=>context.decodeAudioData(bytes));
+  const load=getRecording();
 
   try{
     const audio=await load;

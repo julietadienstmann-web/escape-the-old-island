@@ -1,14 +1,16 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=14';
-import { drawMap } from './art.mjs?v=7';
+import { drawMap } from './art.mjs?v=16';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=15';
-import { prepareIntro, playIntro, stopIntro } from './intro-audio.mjs?v=13';
+import { prepareIntro, playIntro, stopIntro } from './intro-audio.mjs?v=16';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
 const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const openingDuration=reduced?1250:7600;
+const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.room-panel,.journal-panel,#controls-help,#briefing-help,#open-ranking');
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
 let state, stream, near, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
@@ -33,7 +35,7 @@ const briefings=[
 ];
 const query=new URL(location.href).searchParams;
 let invitedRoom=query.get('ilha'), invitedEvent=query.get('evento');
-let mode='home', welcomeSeen=false, introStarted=false;
+let mode='home', welcomeSeen=false, introStarted=false, openingAt=null;
 canOrganize().then(allowed=>{
   if(allowed)entry('organizer');
   else if(query.has('organizar')){
@@ -128,10 +130,7 @@ function receive(next){
     canvas.focus({preventScroll:true});
   }
   state=next;skew=Date.now()-next.serverTime;
-  if(next.phase==='active'&&!next.admin&&!introStarted){
-    introStarted=true;
-    playIntro();
-  }
+  startOpening();
   const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
@@ -162,8 +161,23 @@ function receive(next){
       if(modalPuzzle&&next.solved.includes(modalPuzzle)&&dialog.open)dialog.close();
       else openPendingBrief();
     }
-    if(!next.admin&&finished&&next.phase!==last){pendingBrief=null;showReport();}
+    if(!next.admin&&finished&&next.phase!==last){pendingBrief=null;endOpening();showReport();}
   }
+}
+function startOpening(){
+  if(state?.phase!=='active'||state.admin||introStarted||$('game').hidden)return;
+  introStarted=true;
+  openingAt=performance.now();
+  goal=null;keyHeld=null;near=null;
+  if(dialog.open)dialog.close();
+  for(const control of openingControls)control.inert=true;
+  playIntro();
+}
+function endOpening(){
+  if(openingAt===null)return;
+  openingAt=null;
+  for(const control of openingControls)control.inert=false;
+  stopIntro();
 }
 function listen(){
   stream?.close();
@@ -190,6 +204,7 @@ function showGame(joined){
 $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 function closeGame(){
+  endOpening();
   stopIntro();
   stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
   if(dialog.open)dialog.close();
@@ -399,7 +414,7 @@ $('scores-copy').onclick=()=>copyText(eventView.ranking.map(row=>
   row.rank+'º · '+row.name+' · '+row.points+' pts').join('\n'),'Resultados copiados.');
 $('event-back').onclick=()=>{
   stopEvent();
-  if(state){$('game').hidden=false;openPendingBrief();}
+  if(state){$('game').hidden=false;startOpening();openPendingBrief();}
   else $('lobby').hidden=false;
 };
 $('open-ranking').onclick=()=>openEvent(state.eventCode);
@@ -409,8 +424,9 @@ function show(label,title,copy,body,returnText='Voltar ao mapa',returnStyle='qui
   section.replaceChildren(node('div',label,'kicker'),node('h2',title),node('p',copy));
   section.children[1].id='dialog-title';
   if(body)section.append(body);
-  section.append(button(returnText,typeof next==='function'?next:()=>dialog.close(),returnStyle));
-  if(!dialog.open)dialog.showModal();
+  const proceed=button(returnText,typeof next==='function'?next:()=>dialog.close(),returnStyle);
+  section.append(proceed);
+  if(!dialog.open){dialog.showModal();proceed.focus({preventScroll:true});}
   dialog.scrollTop=0;
   keyHeld=null;goal=null;
 }
@@ -439,14 +455,16 @@ function showBriefing(step){
   show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(phase.steps),phase.first,'primary');
 }
 function openPendingBrief(){
-  if(pendingBrief===null||dialog.open||!state||state.phase!=='active'||$('game').hidden)return;
+  if(openingAt!==null||pendingBrief===null||dialog.open||!state||state.phase!=='active'||$('game').hidden)return;
   const step=pendingBrief;pendingBrief=null;
   if(step===0&&!welcomeSeen){welcomeSeen=true;showWelcome();}
   else showBriefing(step);
 }
 $('controls-help').onclick=()=>showControls();
 $('briefing-help').onclick=()=>{if(state?.phase==='active')showBriefing(state.solved.length);};
+$('close-panel').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>{
+  if(!dialog.open)dialog.classList.remove('opening-brief');
   modalPuzzle=null;keyHeld=null;
   if(state)canvas.focus({preventScroll:true});
   openPendingBrief();
@@ -466,7 +484,7 @@ function showReport(){
 $('report').onclick=showReport;
 
 async function inspect(target=near){
-  if(!target||!state||dialog.open||(state.phase!=='active'&&!state.admin))return;
+  if(openingAt!==null||!target||!state||dialog.open||(state.phase!=='active'&&!state.admin))return;
   const room=state.code;
   try{
     const view=await action('inspect',{object:target.id});
@@ -536,7 +554,7 @@ function showPuzzle(view){
 }
 
 async function move(dx,dy){
-  if(!state||(state.phase!=='active'&&!state.admin)||dialog.open||movement)return;
+  if(openingAt!==null||!state||(state.phase!=='active'&&!state.admin)||dialog.open||movement)return;
   movement=true;nextMove=performance.now()+135;
   try{await action('move',{dx,dy});}
   catch(error){message(error.message);goal=null;}
@@ -556,7 +574,7 @@ function route(start,target){
   return null;
 }
 function visit(object){
-  if(state?.phase!=='active'&&!state?.admin)return;
+  if(openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
   message(object.purpose);
   goal={x:object.x,y:object.y,radius:2,object};
   canvas.focus({preventScroll:true});
@@ -567,7 +585,7 @@ $('landmarks').replaceChildren(...objects.map(object=>{
   return control;
 }));
 canvas.onclick=event=>{
-  if(state?.phase!=='active'&&!state?.admin)return;
+  if(openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
   const box=canvas.getBoundingClientRect();
   const x=Math.floor((event.clientX-box.left)*canvas.width/box.width/TILE);
   const y=Math.floor((event.clientY-box.top)*canvas.height/box.height/TILE);
@@ -576,7 +594,7 @@ canvas.onclick=event=>{
   else if(walkable(x,y))goal={x,y,radius:0};
 };
 document.addEventListener('keydown',event=>{
-  if(!state||dialog.open||event.target.matches('input,textarea,button,summary')||event.ctrlKey||event.metaKey||event.altKey)return;
+  if(openingAt!==null||!state||dialog.open||event.target.matches('input,textarea,button,summary')||event.ctrlKey||event.metaKey||event.altKey)return;
   const key=event.key.length===1?event.key.toLowerCase():event.key;
   if(keys[key]){event.preventDefault();keyHeld=key;goal=null;}
   if(key==='x'&&!event.repeat){event.preventDefault();inspect();}
@@ -594,14 +612,14 @@ $('near').onclick=()=>inspect();
 
 function frame(t){
   requestAnimationFrame(frame);
-  if(!state||t-lastDraw<36)return;
+  if(!state||$('game').hidden||t-lastDraw<(openingAt===null?36:16))return;
   lastDraw=t;
   const p=state.players.find(person=>person.id===state.you);
   if(!p)return;
-  near=(state.phase==='active'||state.admin)?objects.filter(o=>distance(p,o)<=2).sort((a,b)=>distance(p,a)-distance(p,b))[0]:null;
+  near=(openingAt===null&&(state.phase==='active'||state.admin))?objects.filter(o=>distance(p,o)<=2).sort((a,b)=>distance(p,a)-distance(p,b))[0]:null;
   $('near').hidden=!near;
   if(near)$('near').textContent='X · '+near.action;
-  if(!dialog.open&&t>=nextMove&&!movement){
+  if(openingAt===null&&!dialog.open&&t>=nextMove&&!movement){
     if(keyHeld)move(...keys[keyHeld]);
     else if(goal&&distance(p,goal)<=goal.radius){const target=goal.object;goal=null;if(target)inspect(target);}
     else if(goal){const step=route(p,goal);if(step)move(...step);else goal=null;}
@@ -610,7 +628,24 @@ function frame(t){
     const left=state.deadline?Math.max(0,Math.ceil((state.deadline-Date.now()+skew)/1000)):1200;
     $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
   }else if(state.phase==='expired'||state.phase==='left')$('clock').textContent='0:00';
-  const avatars=state.players;
-  drawMap(g,avatars,state.you,near,reduced?0:t,state.solved,state.notebook.map(clue=>clue.id));
+  const opening=openingAt!==null;
+  const progress=opening?Math.min(1,Math.max(0,(t-openingAt)/openingDuration)):1;
+  const read=state.notebook.map(clue=>clue.id);
+  if(opening&&!reduced){
+    const travel=Math.min(1,Math.max(0,(progress-.10)/.80));
+    const ease=travel*travel*(3-2*travel);
+    const zoom=.73+.27*ease;
+    g.save();
+    g.translate(canvas.width/2,canvas.height/2);
+    g.scale(zoom,zoom);
+    g.translate(-canvas.width/2-9*(1-ease),-canvas.height/2+21*(1-ease));
+    drawMap(g,state.players,state.you,near,t,state.solved,read,progress>.88);
+    g.restore();
+  }else drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read);
+  if(opening&&progress===1){
+    endOpening();
+    dialog.classList.add('opening-brief');
+    openPendingBrief();
+  }
 }
 requestAnimationFrame(frame);

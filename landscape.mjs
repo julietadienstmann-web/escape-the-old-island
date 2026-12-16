@@ -87,14 +87,16 @@ function paintPier(g){
 
 const foam=[];
 const tide=[];
-export function makeLandscape(){
+export function makeLandscape(padding=0){
   const map=document.createElement('canvas');
-  map.width=WIDTH*TILE;map.height=HEIGHT*TILE;
+  const width=WIDTH*TILE,height=HEIGHT*TILE;
+  map.width=width+2*padding;map.height=height+2*padding;
   const small=document.createElement('canvas');
   small.width=map.width/RES;small.height=map.height/RES;
   const g=small.getContext('2d');
   const pixels=g.createImageData(small.width,small.height), trails=windingTrails();
-  for(let iy=0;iy<small.height;iy++)for(let ix=0;ix<small.width;ix++){
+  for(let row=0;row<small.height;row++)for(let col=0;col<small.width;col++){
+    const ix=col-padding/RES,iy=row-padding/RES;
     const x=(ix*RES+.5)/TILE-.5, y=(iy*RES+.5)/TILE-.5;
     const d=coastline(x,y);
     const detail=noise(ix,iy,11), light=.55*Math.sin(x*.38-y*.44)+.45*Math.cos(x*.81+y*.2);
@@ -121,14 +123,15 @@ export function makeLandscape(){
       if(path<pathEdge&&d<.93)rgb=blend(rgb,sample(trail,3.1+light*.8+detail*.7-mottling*.85),path>.45?.63:1);
       if(detail>.975&&path>.5&&d<.91)rgb=blend(rgb,d>line?shore.dry[3]:greens[0],.66);
     }
-    const i=(iy*small.width+ix)*4;
+    const i=(row*small.width+col)*4;
     pixels.data[i]=rgb[0];pixels.data[i+1]=rgb[1];pixels.data[i+2]=rgb[2];pixels.data[i+3]=255;
   }
   g.putImageData(pixels,0,0);
   const ctx=map.getContext('2d');
   ctx.imageSmoothingEnabled=false;ctx.drawImage(small,0,0,map.width,map.height);
+  ctx.translate(padding,padding);
   for(let i=0;i<240;i++){
-    const x=noise(i,i*4,19)*map.width,y=noise(i*6,i,10)*map.height;
+    const x=noise(i,i*4,19)*width,y=noise(i*6,i,10)*height;
     const d=coastline(x/TILE-.5,y/TILE-.5);
     if(d>.82&&d<.94&&i%3===0){
       const color=i%2?'#f4dfb3':'#b5936e';
