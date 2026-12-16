@@ -4,7 +4,7 @@ export const clues = {
   lookout:'No código do painel, o símbolo Lua vem logo depois do símbolo Onda, sem outro símbolo entre os dois.',
   radio:'No painel, o símbolo Farol ocupa a quarta e última posição do código.',
   manifest:'Levem duas caixas: uma de registro e uma de ferramenta. Somem o peso das duas. O total pode ser de até 6 unidades. As duas também precisam estar com a inspeção em dia.',
-  inspection:'Caderno, Rádio e Bateria estão com a inspeção em dia. A inspeção do Atlas venceu na última virada de maré.'
+  inspection:'Caderno, Rádio e Bateria foram liberados para embarcar. A caixa do Atlas ficou fora da lista e deve ficar na ilha.'
 };
 
 export const puzzles = [
@@ -20,7 +20,7 @@ export const puzzles = [
     options:[['atlas','Atlas · registro · 4 un.','▤'],['logbook','Caderno · registro · 4 un.','▧'],
       ['radio','Rádio · ferramenta · 2 un.','▣'],['battery','Bateria · ferramenta · 3 un.','▰']],
     count:2, needs:['manifest','inspection'], answer:['logbook','radio'], ordered:false,
-    hints:['Escolha uma caixa de registro e uma de ferramenta. Elimine as que estão com a inspeção vencida e some os pesos das duas caixas escolhidas. O total pode ser de até 6 unidades.', 'Escolha o Caderno (4 unidades) e o Rádio (2 unidades). O Atlas está com a inspeção vencida, e a Bateria passaria do limite de peso se fosse junto com o Caderno.'],
+    hints:['Escolha uma caixa de registro e uma de ferramenta. Elimine as caixas que ficaram fora da lista de embarque e some os pesos das duas caixas escolhidas. O total pode ser de até 6 unidades.', 'Escolha o Caderno (4 unidades) e o Rádio (2 unidades). O Atlas deve ficar na ilha. Com o Caderno, a Bateria passaria do limite de peso.'],
     success:'Os dois volumes foram aceitos. Reúnam-se no cais e embarquem.'
   }
 ];
@@ -29,7 +29,7 @@ export function validate(puzzle, input){
   if(!input.every(id=>puzzle.options.some(([choice])=>choice===id))) return 'A seleção contém um item desconhecido.';
   const matches = puzzle.ordered ? input.every((id,i)=>id===puzzle.answer[i]) : puzzle.answer.every(id=>input.includes(id));
   if(matches) return '';
-  if(puzzle.id==='cargo'&&input.includes('atlas')) return 'O Atlas aparece no posto de inspeção. Confiram se a liberação dele ainda vale.';
+  if(puzzle.id==='cargo'&&input.includes('atlas')) return 'O Atlas está fora da lista de embarque. Confira o Posto de inspeção e escolha outro registro.';
   if(puzzle.id==='cargo'&&input.includes('logbook')&&input.includes('battery')) return 'O peso da carga passa do limite do manifesto.';
   return 'A combinação ainda não atende às pistas. Revejam as pistas deste desafio.';
 }

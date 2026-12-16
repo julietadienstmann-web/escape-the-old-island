@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=21';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=27';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=28';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
