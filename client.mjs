@@ -2,7 +2,7 @@ import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs';
 import { drawMap } from './art.mjs?v=7';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=11';
-import { prepareIntro, playIntro, stopIntro } from './intro-audio.mjs';
+import { prepareIntro, playIntro, stopIntro } from './intro-audio.mjs?v=13';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
 

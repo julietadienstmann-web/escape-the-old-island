@@ -9,7 +9,7 @@ function updateButtons(){
   for(const button of buttons){
     button.hidden=!AudioEngine;
     button.setAttribute('aria-pressed',String(muted));
-    button.textContent=muted?'Música desligada':'Música ligada';
+    button.title=muted?'Ativar música':'Silenciar música';
   }
 }
 
