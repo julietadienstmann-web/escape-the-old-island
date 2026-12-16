@@ -1,4 +1,5 @@
-import { WIDTH, HEIGHT, TILE, ground, trees, objects } from './world.mjs';
+import { WIDTH, HEIGHT, TILE, trees, objects } from './world.mjs';
+import { makeLandscape, drawTide, drawTree } from './landscape.mjs?v=6';
 
 const spriteNames=['adventurer','archer','farmer','mage','princess'];
 const sprites=spriteNames.map(name=>{
@@ -21,57 +22,16 @@ function walkingFrame(p,t){
 }
 
 const fill=(g,color,x,y,w,h)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
-const terrain={
-  sea:['#297785','#3e8f97','#287381'],shallows:['#56a9a8','#85c6b9','#4ea6a2'],sand:['#deb580','#f2ce98','#c3986b'],
-  path:['#bb996e','#d0b282','#9f825c'],grass:['#59915c','#6ba069','#467a50'],dock:['#9a6349','#b57c56','#694735']
-};
-function variation(x,y,n){return ((x*73+y*41+n*17)%127+127)%127;}
 const mapLabels={
   notice:'Aviso', log:'Diário', lookout:'Mirante', radio:'Rádio', beacon:'Farol',
   manifest:'Manifesto', inspection:'Inspeção', cargo:'Galpão', dock:'Balsa'
 };
+function polygon(g,color,points){
+  g.beginPath();g.moveTo(...points[0]);
+  for(const point of points.slice(1))g.lineTo(...point);
+  g.closePath();g.fillStyle=color;g.fill();
+}
 
-function terrainTile(g,x,y){
-  const kind=ground(x,y),c=terrain[kind],a=x*TILE,b=y*TILE;
-  fill(g,c[0],a,b,TILE,TILE);
-  for(let i=0;i<4;i++){
-    const left=variation(x,y,i)%21,top=variation(y,x,i+7)%22;
-    fill(g,i%2?c[1]:c[2],a+left,b+top,kind==='sea'||kind==='shallows'?4:2,1);
-  }
-  if(kind==='dock'){
-    for(let i=0;i<24;i+=6){fill(g,c[2],a,b+i,24,1);fill(g,c[1],a,b+i+1,24,1);}
-  }
-  if(kind==='sand'){
-    const wet='#bdb288', foam='#bcdfce';
-    if(ground(x,y-1)==='shallows'){fill(g,wet,a,b,24,4);fill(g,foam,a+3,b,17,2);}
-    if(ground(x,y+1)==='shallows'){fill(g,wet,a,b+20,24,4);fill(g,foam,a+2,b+22,18,2);}
-    if(ground(x-1,y)==='shallows'){fill(g,wet,a,b,4,24);fill(g,foam,a,b+3,2,17);}
-    if(ground(x+1,y)==='shallows'){fill(g,wet,a+20,b,4,24);fill(g,foam,a+22,b+2,2,18);}
-    if(variation(x,y,6)%4===0){
-      fill(g,'#a98565',a+13,b+14,5,2);fill(g,'#f5d6a8',a+14,b+13,3,2);
-    }
-  }
-  if(kind==='path'){
-    fill(g,c[1],a+4,b+7,3,2);fill(g,c[2],a+14,b+15,4,1);
-  }
-  if(kind==='grass'&&variation(x,y,1)%7===0){
-    fill(g,'#3f7450',a+4,b+16,7,3);fill(g,'#80ad66',a+5,b+15,5,2);
-    if(variation(x,y,3)%3===0)fill(g,'#f8cd88',a+6,b+13,2,2);
-  }
-}
-function palm(g,x,y,variant){
-  const p=variant%2?['#244c41','#387256','#53945c','#70a765']:['#244e44','#3a7758','#579760','#82b96d'];
-  fill(g,'#293f3566',x-12,y+2,30,8);
-  fill(g,'#5b4536',x-3,y-15,8,24);fill(g,'#a87950',x-2,y-14,4,21);
-  fill(g,p[0],x-19,y-18,37,10);fill(g,p[0],x-12,y-28,28,17);fill(g,p[0],x-4,y-33,14,14);
-  fill(g,p[1],x-16,y-21,30,12);fill(g,p[1],x-9,y-29,22,11);
-  fill(g,p[2],x-13,y-22,26,5);fill(g,p[2],x-5,y-28,16,6);
-  fill(g,p[3],x-7,y-26,11,2);fill(g,p[3],x-12,y-20,9,2);
-  fill(g,p[0],x-19,y-16,6,4);fill(g,p[0],x+12,y-14,7,5);
-  fill(g,p[2],x-18,y-17,8,2);fill(g,p[3],x+9,y-23,6,2);
-  fill(g,'#cb9660',x-2,y-1,3,2);fill(g,'#cb9660',x-1,y+5,2,1);
-  if(variant%4===0){fill(g,'#644632',x+3,y-16,5,3);fill(g,'#a88252',x+4,y-17,3,2);}
-}
 function beacon(g,x,y){
   fill(g,'#29433b7a',x-22,y+3,48,12);fill(g,'#514a49',x-16,y-53,32,61);
   fill(g,'#e3cdaf',x-13,y-45,26,49);
@@ -89,24 +49,41 @@ function cabin(g,x,y){
   fill(g,'#584538',x-27,y-24,54,31);fill(g,'#bb8e60',x-24,y-21,48,27);
   for(let i=0;i<5;i++)fill(g,'#8c654a',x-24,y-16+i*5,48,1);
   fill(g,'#354447',x+6,y-10,10,15);fill(g,'#487c79',x-16,y-11,12,9);fill(g,'#9ed0b4',x-15,y-10,10,2);
-  fill(g,'#644634',x-31,y-30,62,11);fill(g,'#9e6149',x-26,y-38,52,11);fill(g,'#cc8759',x-19,y-43,38,7);
+  polygon(g,'#684938',[[x-33,y-25],[x-20,y-43],[x+19,y-43],[x+32,y-25],[x+29,y-20],[x-30,y-20]]);
+  polygon(g,'#b16e51',[[x-29,y-25],[x-17,y-43],[x+17,y-43],[x+29,y-25]]);
+  polygon(g,'#cc8b60',[[x-17,y-43],[x+17,y-43],[x+24,y-34],[x-22,y-34]]);
+  for(let row=0;row<3;row++){
+    const y0=y-41+row*5,left=x-16-row*3;
+    for(let col=0;col<8+row;col++){
+      const dx=left+col*4+(row%2?1:0);
+      fill(g,'#98644f',dx,y0,3,1);fill(g,'#d69b68',dx+1,y0+1,2,1);
+    }
+  }
   fill(g,'#deb076',x-17,y-44,34,3);fill(g,'#dbc3a2',x+15,y-43,3,14);fill(g,'#dbc3a2',x+8,y-41,17,2);
   for(let i=0;i<5;i++)fill(g,'#784f42',x-22+i*9,y-35,1,5);
   fill(g,'#995e47',x-24,y+4,40,3);fill(g,'#c29872',x-22,y+5,35,1);
   fill(g,'#eac786',x-6,y-15,14,4);fill(g,'#6f5842',x-4,y-14,10,1);
 }
 function boat(g,x,y){
-  fill(g,'#86c8be',x-38,y+12,77,3);fill(g,'#30646a',x-37,y+1,75,11);
-  fill(g,'#453c40',x-39,y-10,74,17);fill(g,'#f1d6a9',x-35,y-12,69,14);
-  fill(g,'#bb8057',x-30,y-9,51,8);fill(g,'#e9b083',x-29,y-8,50,2);
-  fill(g,'#2a474d',x-39,y-8,4,10);fill(g,'#794b42',x+11,y-18,19,13);fill(g,'#d7875c',x+11,y-18,19,5);
-  fill(g,'#9fd8cc',x+17,y-12,9,4);fill(g,'#684739',x-15,y-12,2,12);
-  fill(g,'#f5e6c2',x-31,y+2,61,3);fill(g,'#cc8061',x-27,y+5,55,2);
-  for(let i=0;i<6;i++)fill(g,'#946445',x-27+i*6,y-8,1,6);
-  fill(g,'#e6ba83',x+13,y-20,15,2);fill(g,'#543d38',x+20,y-13,2,6);
-  fill(g,'#d2b998',x-24,y-14,2,11);fill(g,'#d2b998',x-5,y-14,2,11);
-  fill(g,'#fff0d6',x-24,y-13,20,2);fill(g,'#d88858',x+3,y-10,6,6);
-  fill(g,'#f7e8c6',x+5,y-8,2,2);
+  g.save();g.translate(x,y);
+  polygon(g,'#a1d6c19b',[[-47,7],[-29,-13],[29,-14],[51,-6],[42,10],[28,17],[-27,17]]);
+  polygon(g,'#294952',[[-43,-1],[-32,-13],[29,-15],[47,-5],[43,6],[35,13],[-30,13],[-43,6]]);
+  polygon(g,'#f0d8ac',[[-40,-2],[-31,-12],[27,-13],[44,-5],[36,8],[-29,8],[-40,4]]);
+  polygon(g,'#ba875d',[[-35,-2],[-29,-9],[26,-10],[39,-5],[34,5],[-29,5],[-36,2]]);
+  polygon(g,'#bd7353',[[-36,6],[-25,9],[32,9],[40,6],[35,11],[-29,11]]);
+  g.save();
+  g.beginPath();g.moveTo(-32,-2);g.lineTo(-29,-8);g.lineTo(28,-9);g.lineTo(38,-5);
+  g.lineTo(32,4);g.lineTo(-29,4);g.closePath();g.clip();
+  for(let i=-30;i<36;i+=4){fill(g,'#916747',i,-10,1,17);fill(g,'#dab080',i+1,-10,1,17);}
+  g.restore();
+  polygon(g,'#365b5c',[[3,-19],[24,-20],[31,-15],[31,-4],[5,-3],[1,-8]]);
+  polygon(g,'#527e76',[[1,-20],[23,-22],[30,-17],[9,-15]]);
+  fill(g,'#91bcad',7,-13,17,5);fill(g,'#4a7976',12,-13,2,5);fill(g,'#4a7976',20,-13,2,5);
+  fill(g,'#d0d1a3',7,-14,17,1);fill(g,'#f3d6a6',-28,-13,21,2);fill(g,'#f3d6a6',-30,-11,2,8);
+  fill(g,'#a96547',-18,-5,10,8);fill(g,'#dd9c65',-18,-6,10,2);fill(g,'#e9d7a9',-14,-5,2,6);
+  fill(g,'#efe6c2',-32,4,18,1);fill(g,'#ead4a2',29,-5,6,2);
+  fill(g,'#faf0c6',-22,12,20,1);fill(g,'#a1d6c1',-14,17,23,1);
+  g.restore();
 }
 function prop(g,obj){
   const x=obj.x*TILE+12,y=obj.y*TILE+13;
@@ -157,24 +134,16 @@ function avatar(g,p,t,active){
   g.fillStyle=p.online||active?'#fdf4d5':'#adc2c1';g.fillText(label,x,y-37);
 }
 
-const bg=document.createElement('canvas');
-bg.width=WIDTH*TILE;bg.height=HEIGHT*TILE;
-const groundLayer=bg.getContext('2d');
-for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++)terrainTile(groundLayer,x,y);
+const bg=makeLandscape();
 const scenery=[
-  ...trees.map(([x,y],i)=>({y,draw:g=>palm(g,x*TILE+12,y*TILE+13,i)})),
+  ...trees.map(([x,y],i)=>({y,draw:g=>drawTree(g,x*TILE+12,y*TILE+16,i*7+Math.floor(x/2))})),
   {y:5.9,draw:g=>beacon(g,11*TILE+12,6*TILE+14)},
   {y:10.9,draw:g=>cabin(g,24*TILE+12,11*TILE+12)},
   ...objects.map(o=>({y:o.y,draw:g=>prop(g,o)}))
 ];
 export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labels=true){
   g.drawImage(bg,0,0);
-  const seaPhase=Math.floor(t/550)%4;
-  for(let i=0;i<36;i++){
-    const x=variation(i,0,9)%WIDTH,y=variation(0,i,11)%HEIGHT;
-    if(ground(x,y)!=='sea')continue;
-    fill(g,seaPhase%2?'#4c929b':'#45919a',x*TILE+seaPhase*2,y*TILE+9,7,1);
-  }
+  drawTide(g,t);
   const avatars=players.map(p=>({y:p.y+.2,draw:ctx=>avatar(ctx,p,t,p.id===you)}));
   [...scenery,...avatars].sort((a,b)=>a.y-b.y).forEach(item=>item.draw(g));
   if(labels)for(const o of objects){
@@ -207,7 +176,7 @@ export function drawCover(canvas){
     ],-1,null,0,[],[],false);
     const g=canvas.getContext('2d');
     g.imageSmoothingEnabled=false;
-    g.drawImage(source,130,75,610,515,0,0,canvas.width,canvas.height);
+    g.drawImage(source,186,24,478,562,0,0,canvas.width,canvas.height);
   };
   draw();
   Promise.allSettled(sprites.map(sprite=>sprite.decode())).then(draw);

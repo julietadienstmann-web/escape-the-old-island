@@ -1,5 +1,5 @@
 import { TILE, distance, objects, walkable } from './world.mjs';
-import { drawCover, drawMap } from './art.mjs?v=5';
+import { drawCover, drawMap } from './art.mjs?v=6';
 import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=4';
 
 const $=id=>document.getElementById(id);
