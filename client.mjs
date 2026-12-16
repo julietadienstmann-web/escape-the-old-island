@@ -720,6 +720,12 @@ function showPuzzle(view){
   const body=node('div'), row=node('div',undefined,view.ordered?'choices row draggable-choices':'choices row');
   const selection=node(view.ordered?'ol':'p',undefined,view.ordered?'signal-slots':'selection');
   const required=view.needs??objects.filter(object=>view.missing.includes(object.title)).map(object=>object.id);
+  const answerArea=node('div');
+  const warning=node('section',undefined,'missing-clues');
+  const warningIntro=node('p');
+  warningIntro.setAttribute('role','status');
+  const destinations=node('ul');
+  warning.append(node('h3','Ainda faltam pistas'),warningIntro,destinations);
   const note=node('p',undefined,'puzzle-progress');
   note.setAttribute('role','status');
   const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
@@ -727,7 +733,7 @@ function showPuzzle(view){
   const reference=node('details',undefined,'puzzle-reference');
   const clues=node('div');
   reference.append(node('summary','Pistas deste desafio'),clues);
-  let submitting=false, lastClues='';
+  let submitting=false, lastClues='', lastMissing;
   const undo=button('Limpar seleção',()=>{
     if(view.ordered)choices.fill(null);
     else choices.length=0;
@@ -828,10 +834,31 @@ function showPuzzle(view){
     const listKey=found.map(clue=>clue.id).join(',');
     if(listKey!==lastClues){clues.replaceChildren(clueList(found));lastClues=listKey;}
     reference.hidden=found.length===0;
-    const progress=missing.length
-      ? 'Para confirmar, leia as pistas que faltam em Pontos do mapa: '+missing.map(id=>objects.find(object=>object.id===id).title).join(', ')+'.'
-      : 'As pistas estão prontas. Confira a resposta antes de confirmar.';
-    if(note.textContent!==progress)note.textContent=progress;
+    if(view.ordered){
+      const locked=missing.length>0;
+      const restoreFocus=!locked&&warning.contains(document.activeElement);
+      warning.hidden=!locked;
+      answerArea.hidden=locked;
+      const key=missing.join(',');
+      if(key!==lastMissing){
+        lastMissing=key;
+        warningIntro.textContent='Antes de ativar o farol, abram as pistas nestes locais:';
+        destinations.replaceChildren(...missing.map(id=>{
+          const point=objects.find(object=>object.id===id);
+          const item=node('li');
+          item.append(button(point.title,()=>{
+            dialog.close();showPoint(point);visit(point);
+          },'quiet'));
+          return item;
+        }));
+      }
+      if(restoreFocus)row.firstElementChild?.focus({preventScroll:true});
+    }else{
+      const progress=missing.length
+        ? 'Para confirmar, leia as pistas que faltam em Pontos do mapa: '+missing.map(id=>objects.find(object=>object.id===id).title).join(', ')+'.'
+        : 'As pistas estão prontas. Confira a resposta antes de confirmar.';
+      if(note.textContent!==progress)note.textContent=progress;
+    }
     for(const choice of row.children){
       choice.setAttribute('aria-pressed',String(choices.includes(choice.dataset.choice)));
       choice.disabled=submitting;
@@ -858,12 +885,13 @@ function showPuzzle(view){
   const hintsSummary=node('summary');
   hints.append(hintsSummary,makeHints(view.id));
   controls.append(submit,undo);
-  body.append(note,row,selection,controls,feedback,reference,hints);
+  if(view.ordered){
+    body.append(warning,answerArea);
+    answerArea.append(node('p','Arraste os símbolos para as posições numeradas ou clique neles na ordem do código.'),
+      row,selection,controls,feedback,reference,hints);
+  }else body.append(note,row,selection,controls,feedback,reference,hints);
   modalPuzzle=view.id;updatePuzzle=update;update();
-  const instructions=view.ordered
-    ?'Arraste os símbolos para as posições de 1 a 4. Para trocar dois símbolos, arraste um sobre o outro. Você também pode clicar nos símbolos na ordem do código.'
-    :view.text;
-  show('Desafio da ilha',view.title,instructions,body);
+  show('Desafio da ilha',view.title,view.ordered?'':view.text,body);
 }
 
 async function move(dx,dy){

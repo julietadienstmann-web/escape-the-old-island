@@ -320,3 +320,12 @@ html{scrollbar-gutter:stable}
 .hint-panel ol{padding-inline-start:1.3rem;margin:.5rem 0}
 .hint-panel li+li{margin-top:.48rem}
 .dock-headcount{color:var(--mint);font-weight:750}
+
+#dialog-copy:empty{display:none}
+.missing-clues{margin:.75rem 0 1rem;padding:.78rem .85rem;border:1px solid #8b704b;
+  border-left:3px solid var(--sand);border-radius:4px;background:#332d22;color:#fff0cf}
+.missing-clues h3{color:var(--sand);font-size:1.04rem}
+.missing-clues ul{margin:.55rem 0 0;padding:0;list-style:none;display:grid;gap:.35rem}
+.missing-clues button{width:100%;display:flex;align-items:center;justify-content:space-between;
+  gap:.5rem;text-align:left;color:var(--text);border-color:#826944;padding:.38rem .55rem}
+.missing-clues button::after{content:"→";color:var(--sand)}
