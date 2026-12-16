@@ -9,10 +9,11 @@ export const clues = {
 
 export const puzzles = [
   {
-    id:'beacon', title:'Acendam o farol', prompt:'Monte o código usando as três pistas. Clique nos símbolos na ordem em que devem aparecer no painel, do 1º ao 4º.',
+    id:'beacon', title:'Acendam o farol', prompt:'Use as três pistas para montar o código do Painel do farol.',
     options:[['wave','Onda','≈'],['moon','Lua','☾'],['compass','Bússola','✧'],['light','Farol','◉']],
     count:4, needs:['log','lookout','radio'], answer:['compass','wave','moon','light'], ordered:true,
-    hints:['Onda e Lua precisam ficar juntas, com Onda à esquerda da Lua. O símbolo Farol fica na quarta posição.', 'No painel, selecione os símbolos nesta ordem: 1º Bússola, 2º Onda, 3º Lua e 4º Farol.'],
+    hints:['Comecem pela pista que indica uma posição exata. Reservem essa casa antes de organizar os outros símbolos.', 'Tratem os dois símbolos que precisam ficar juntos como uma peça só. Em quais posições essa peça cabe sem contrariar a pista do Diário do faroleiro?'],
+    solution:'No painel, selecione 1º Bússola, 2º Onda, 3º Lua e 4º Farol.',
     success:'O código está certo e o farol acendeu. Agora vocês podem preparar as caixas no Galpão de carregamento.'
   },
   {
@@ -20,8 +21,9 @@ export const puzzles = [
     options:[['atlas','Atlas · registro · 4 un.','▤'],['logbook','Caderno · registro · 4 un.','▧'],
       ['radio','Rádio · ferramenta · 2 un.','▣'],['battery','Bateria · ferramenta · 3 un.','▰']],
     count:2, needs:['manifest','inspection'], answer:['logbook','radio'], ordered:false,
-    hints:['Escolha uma caixa de registro e uma de ferramenta. Elimine as caixas que ficaram fora da lista de embarque e some os pesos das duas caixas escolhidas. O total pode ser de até 6 unidades.', 'Escolha o Caderno (4 unidades) e o Rádio (2 unidades). O Atlas deve ficar na ilha. Com o Caderno, a Bateria passaria do limite de peso.'],
-    success:'Os dois volumes foram aceitos. Reúnam-se no cais e embarquem.'
+    hints:['Antes de calcular o peso, compare as caixas de registro com a lista do Posto de inspeção. Risque da lista as caixas que ficaram de fora.', 'Depois de escolher o registro, subtraia o peso dele do limite do Manifesto da balsa. Compare o espaço que sobrou com o peso de cada ferramenta autorizada.'],
+    solution:'Escolha o Caderno (4 unidades) e o Rádio (2 unidades).',
+    success:'Carga aprovada! Reúnam-se na Balsa para a travessia.'
   }
 ];
 export function validate(puzzle, input){

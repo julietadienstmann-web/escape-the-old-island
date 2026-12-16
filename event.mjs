@@ -1,7 +1,7 @@
-import { clues, puzzles, validate } from './puzzles.mjs?v=28';
+import { clues, puzzles, validate } from './puzzles.mjs?v=35';
 import { AVATARS, nameKey, safeName } from './names.mjs';
 import { roomCode } from './room-code.mjs';
-import { MAX_PLAYERS, SPAWN, distance, objects, walkable } from './world.mjs?v=21';
+import { MAX_PLAYERS, SPAWN, distance, objects, walkable } from './world.mjs?v=35';
 
 const MINUTE=60_000, ROUND=20*MINUTE;
 const SCORED_CLUES=new Set(puzzles.flatMap(puzzle=>puzzle.needs));
@@ -88,7 +88,7 @@ export function createEvent(code,count,publish,now=Date.now){
       players:[...room.members.values(),...(room.admin?[room.admin]:[])].map(p=>({id:p.slot,name:p.name,avatar:p.avatar,admin:p.admin===true,x:p.x,y:p.y,color:p.color,direction:p.direction,online:p.online})),
       notebook:[...room.read].filter(id=>SCORED_CLUES.has(id)).map(id=>({id,title:objects.find(o=>o.id===id).title,text:clues[id]})),
       hints:[...room.hints.entries()],
-      solutions:room.phase==='expired'?puzzles.map(p=>p.hints[1]):[]
+      solutions:room.phase==='expired'?puzzles.map(p=>p.solution):[]
     };
   }
   function broadcast(room){
@@ -112,6 +112,19 @@ export function createEvent(code,count,publish,now=Date.now){
       return {};
     }
     if(room.phase!=='active'&&!p.admin) throw fail('A partida precisa estar em andamento.',409);
+    if(body.action==='team-hint'&&!p.admin){
+      const puzzle=puzzles.find(item=>item.id===body.object);
+      if(!puzzle||(puzzle.id==='cargo'&&!room.solved.has('beacon')))throw fail('Essa etapa ainda não está disponível.');
+      const opened=room.hints.get(puzzle.id)??0;
+      if(!Number.isInteger(body.number)||body.number<1||body.number>puzzle.hints.length||body.number>opened+1){
+        throw fail('Abra as dicas em ordem.');
+      }
+      if(body.number>opened){
+        if(room.solved.has(puzzle.id))throw fail('A equipe já concluiu este desafio.');
+        room.hints.set(puzzle.id,body.number);
+      }
+      return {opened:room.hints.get(puzzle.id)};
+    }
     if(body.action==='move'){
       const {dx,dy}=body;
       if(!Number.isInteger(dx)||!Number.isInteger(dy)||Math.abs(dx)+Math.abs(dy)!==1) throw fail('Movimento inválido.');
@@ -155,9 +168,9 @@ export function createEvent(code,count,publish,now=Date.now){
     if(!puzzle||room.solved.has(obj.id)||(obj.challenge===1&&!room.solved.has('beacon'))) throw fail('O desafio não está aberto.',409);
     if(body.action==='hint'){
       const count=room.hints.get(obj.id)??0;
-      const index=Math.min(count,puzzle.hints.length-1);
-      room.hints.set(obj.id,index+1);
-      return {message:puzzle.hints[index]};
+      const next=Math.min(count+1,puzzle.hints.length);
+      room.hints.set(obj.id,next);
+      return {message:puzzle.hints[next-1]};
     }
     if(body.action==='solve'){
       if(!puzzle.needs.every(id=>room.read.has(id)))return {message:'Leiam as pistas que faltam antes de confirmar.'};

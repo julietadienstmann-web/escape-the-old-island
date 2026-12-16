@@ -302,7 +302,19 @@ html{scrollbar-gutter:stable}
 .milestones [aria-current=step] .milestone-marker{border-color:var(--sand)}
 .milestones [aria-current=step] small{color:var(--sand)}
 .milestones .done .milestone-marker{background:var(--mint);color:#132629}
+.milestones p strong{font:inherit;font-weight:750;color:var(--text)}
 .milestones p{margin:.4rem 0 0;font-size:.75rem;line-height:1.28;color:var(--muted)}
 @media(max-width:780px){
   .game-grid{grid-template-areas:"milestones" "map" "sidebar";grid-template-rows:auto auto auto}
 }
+
+.point-group{min-width:0;display:grid;align-content:start;gap:.24rem}
+.point-group h4{margin:0;padding:.2rem .34rem;border-radius:3px;font-size:.72rem;color:#fff;background:#37695f}
+.point-group[data-group=beacon] h4{background:#41698d}
+.point-group[data-group=cargo] h4{background:#805a31}
+.point-check{color:var(--mint);font-weight:800}
+.milestones li:has([data-hints]){grid-template-columns:1.35rem minmax(0,1fr) auto auto}
+[data-hints]{padding:.14rem .3rem;font-size:.66rem;white-space:nowrap}
+.hint-panel ol{padding-inline-start:1.3rem;margin:.5rem 0}
+.hint-panel li+li{margin-top:.48rem}
+.dock-headcount{color:var(--mint);font-weight:750}

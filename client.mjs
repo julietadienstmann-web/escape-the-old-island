@@ -1,11 +1,11 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
-import { TILE, distance, objects, walkable } from './world.mjs?v=21';
-import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=28';
+import { TILE, distance, objects, walkable } from './world.mjs?v=35';
+import { drawMap } from './art.mjs?v=35';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=35';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
-import { clues as clueCopy } from './puzzles.mjs?v=28';
+import { clues as clueCopy, puzzles } from './puzzles.mjs?v=35';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
@@ -15,7 +15,7 @@ const seenAdminRounds=new Set();
 const openingControls=document.querySelectorAll('.map-toolbar,.landmark-panel,.room-panel,#controls-help,#briefing-help,#open-ranking');
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
-let state, stream, near, selectedPoint, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
+let departureAt=null, state, stream, near, selectedPoint, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
 let eventView, eventCode, eventHash='', eventTimer, eventSequence=0, rankingRound, pendingBrief=null, chosenAvatar=AVATARS[0];
 const briefings=[
   {
@@ -29,9 +29,9 @@ const briefings=[
     steps:['Procure o Manifesto da balsa para saber o peso e o tipo de carga permitidos. Consulte o Posto de inspeção para saber quais caixas podem viajar.','Vá ao Galpão de carregamento. Abra Pistas deste desafio e selecione as duas caixas que cumprem todas as regras.'],
     first:'Procurar as pistas'
   },{
-    title:'A balsa está pronta',
+    title:'Carga aprovada!',
     intro:'O farol e a carga foram aprovados. A travessia para o Poppers 2.0 está liberada.',
-    steps:['Sigam até a balsa no cais, ao leste do mapa.','Ao se aproximarem, abram a opção Embarcar para concluir a partida.'],
+    steps:['Reúnam-se na Balsa, no cais à direita do mapa.','Confiram quantas pessoas chegaram. Uma pessoa pode confirmar o embarque da equipe.'],
     first:'Seguir até a balsa'
   }
 ];
@@ -140,7 +140,15 @@ function receive(next){
   $('landmark-go').disabled=!canWalk;
   $('landmark-go').textContent=canWalk?'Ir até o local':next.phase==='waiting'?'Aguardando a largada':'Rodada encerrada';
   startOpening();
-  const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.deadline,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
+  const dockStatus=$('dock-headcount');
+  if(dockStatus){
+    const dock=objects.find(object=>object.type==='boat');
+    const crew=next.players.filter(player=>player.online&&!player.admin);
+    const ready=crew.filter(player=>distance(player,dock)<=2).length;
+    const count=ready+' de '+crew.length+' no cais';
+    if(dockStatus.textContent!==count)dockStatus.textContent=count;
+  }
+  const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.deadline,next.points,next.solved,next.notebook,next.hints,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
     $('room-name').textContent=next.solo?'Partida individual':next.teamName;
@@ -152,6 +160,19 @@ function receive(next){
     $('objective').textContent=next.phase==='waiting'?'Aguardando a equipe':
       next.phase==='won'?'Chegada ao Poppers 2.0':next.phase==='expired'||next.phase==='left'?'Fim do turno':
       next.solved.length===0?'Reativem o farol':next.solved.length===1?'Preparem a carga':'Reúnam-se no cais';
+    for(const control of document.querySelectorAll('[data-hints]')){
+      const id=control.dataset.hints, count=hintCount(id);
+      control.textContent='Dicas '+count+'/2';
+      control.disabled=next.admin||(!count&&(next.phase!=='active'||next.solved.includes(id)||(id==='cargo'&&!next.solved.includes('beacon'))));
+    }
+    for(const control of $('landmarks').querySelectorAll('button')){
+      const found=next.notebook.some(clue=>clue.id===control.dataset.point);
+      control.classList.toggle('found',found);
+      if(found)control.setAttribute('aria-description','Pista registrada');
+      else control.removeAttribute('aria-description');
+      control.querySelector('.point-check').hidden=!found;
+    }
+    dialog.querySelector('.hint-panel')?.refreshHints?.();
     if(extraMinutes>0)message('A organização adicionou '+formatMinutes(extraMinutes)+' à rodada.');
     else if(!goal)message(transferred?'A organização moveu você para '+next.teamName+'.':next.notice);
     $('start').hidden=!(next.host&&next.phase==='waiting');
@@ -164,7 +185,7 @@ function receive(next){
       if(index===current)step.setAttribute('aria-current','step');
       else step.removeAttribute('aria-current');
       step.firstElementChild.textContent=completed[index]?'✓':String(index+1);
-      step.lastElementChild.textContent=completed[index]?'Concluída':index===current?'Agora':'Pendente';
+      step.querySelector('small').textContent=completed[index]?'Concluída':index===current?'Agora':'Pendente';
     }
     $('crew').replaceChildren(...next.players.map(p=>{
       const item=node('li',undefined,p.online?'crew-item':'crew-item offline');
@@ -182,7 +203,12 @@ function receive(next){
       endOpening();
       if(!next.admin){
         if(next.phase==='expired'&&!$('game').hidden)playTimeUp();
-        showReport();
+        if(next.phase==='won'&&!reduced&&!$('game').hidden){
+          departureAt=performance.now();
+          goal=null;keyHeld=null;
+          if(dialog.open)dialog.close();
+          message('A balsa está partindo rumo ao Poppers 2.0!');
+        }else showReport();
       }
     }
   }
@@ -225,7 +251,7 @@ async function join(){
   finally{control.disabled=false;back.disabled=false;control.textContent=label;}
 }
 function showGame(joined){
-  rendered='';
+  rendered='';departureAt=null;
   stopEvent();$('lobby').hidden=true;$('game').hidden=false;
   pendingBrief=null;welcomeSeen=false;introStarted=false;
   showPoint();
@@ -234,6 +260,7 @@ function showGame(joined){
 $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 function closeGame(){
+  departureAt=null;
   endOpening();
   stopMusic();
   stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
@@ -588,7 +615,10 @@ function showWelcome(){
 }
 function showBriefing(step){
   const phase=briefings[step];
-  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(phase.steps),phase.first,'primary');
+  show('Missão '+(step+1)+' / '+briefings.length,phase.title,phase.intro,listSteps(phase.steps),phase.first,'primary',step===2?()=>{
+    const dock=objects.find(object=>object.type==='boat');
+    dialog.close();showPoint(dock);visit(dock);
+  }:undefined);
 }
 function openPendingBrief(){
   if(openingAt!==null||pendingBrief===null||dialog.open||!state||state.phase!=='active'||$('game').hidden)return;
@@ -625,6 +655,41 @@ function showReport(){
 }
 $('report').onclick=showReport;
 
+function hintCount(id){
+  return (state?.hints??[]).find(([key])=>key===id)?.[1]??0;
+}
+function makeHints(id){
+  const puzzle=puzzles.find(item=>item.id===id);
+  const panel=node('div',undefined,'hint-panel');
+  const list=node('ol');
+  const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
+  let requesting=false;
+  const request=button('Abrir dica 1',async()=>{
+    requesting=true;refresh();
+    try{await action('team-hint',{object:id,number:hintCount(id)+1});}
+    catch(error){feedback.textContent=error.message;}
+    finally{requesting=false;refresh();}
+  },'quiet');
+  function refresh(){
+    const opened=Math.min(hintCount(id),puzzle.hints.length);
+    if(list.children.length!==opened)list.replaceChildren(...puzzle.hints.slice(0,opened).map(text=>node('li',text)));
+    request.hidden=opened>=puzzle.hints.length||state?.phase!=='active'||state.solved.includes(id);
+    request.textContent='Abrir dica '+(opened+1);
+    request.disabled=requesting;
+  }
+  panel.refreshHints=refresh;
+  panel.append(list,request,feedback);
+  refresh();
+  return panel;
+}
+for(const control of document.querySelectorAll('[data-hints]')){
+  control.onclick=()=>{
+    const id=control.dataset.hints;
+    show('Etapas da travessia',id==='beacon'?'Dicas do farol':'Dicas da carga',
+      'A equipe tem duas dicas neste desafio. As dicas abertas ficam disponíveis para todos.',makeHints(id));
+  };
+}
+
 async function inspect(target=near){
   if(openingAt!==null||!target||!state||dialog.open||(state.phase!=='active'&&!state.admin))return;
   const room=state.code;
@@ -633,10 +698,19 @@ async function inspect(target=near){
     if(state?.code!==room||(state.phase!=='active'&&!state.admin))return;
     if(view.view==='puzzle'){showPuzzle(view);return;}
     const body=node('div');
-    if(view.view==='dock')body.append(button(state.solo?'Embarcar':'Embarcar com a equipe',async()=>{
+    if(view.view==='dock'){
+      if(!state.solo){
+        const crew=state.players.filter(player=>player.online&&!player.admin);
+        const ready=crew.filter(player=>distance(player,target)<=2).length;
+        const count=node('p',ready+' de '+crew.length+' no cais','dock-headcount');
+        count.id='dock-headcount';count.setAttribute('role','status');
+        body.append(count);
+      }
+      body.append(button(state.solo?'Embarcar':'Embarcar com a equipe',async()=>{
       try{await action('board',{object:target.id});}
       catch(error){message(error.message);dialog.close();}
     },'primary'));
+    }
     show(view.view==='dock'?'Travessia':'Ponto do mapa',view.title,clueText(target.id,view.text),body);
   }catch(error){message(error.message);}
 }
@@ -654,7 +728,7 @@ function showPuzzle(view){
   const reference=node('details',undefined,'puzzle-reference');
   const clues=node('div');
   reference.append(node('summary','Pistas deste desafio'),clues);
-  let submitting=false, asking=false, lastClues='';
+  let submitting=false, lastClues='';
   const undo=button('Limpar seleção',()=>{
     if(view.ordered)choices.fill(null);
     else choices.length=0;
@@ -669,12 +743,6 @@ function showPuzzle(view){
     }catch(error){feedback.textContent=error.message;}
     finally{submitting=false;update();}
   },'primary');
-  const hint=button('Pedir dica',async()=>{
-    asking=true;update();
-    try{feedback.textContent=(await action('hint',{object:view.id})).message;}
-    catch(error){feedback.textContent=error.message;}
-    finally{asking=false;update();}
-  });
   function changed(){
     feedback.textContent='';
     update();
@@ -749,8 +817,7 @@ function showPuzzle(view){
     }
     undo.disabled=submitting||!chosen.length;
     submit.disabled=submitting||chosen.length!==view.count||missing.length>0;
-    hint.textContent=(state?.hints??[]).some(([id,count])=>id===view.id&&count>0)?'Ver solução':'Pedir dica';
-    hint.disabled=asking;
+    hintsSummary.textContent='Dicas ('+hintCount(view.id)+'/2)';
   }
   for(const [id,label,sign] of view.options){
     const choice=button(sign+' '+label,()=>{
@@ -766,8 +833,11 @@ function showPuzzle(view){
     if(view.ordered){choice.draggable=true;bindDrag(choice,()=>id);}
     row.append(choice);
   }
-  controls.append(submit,undo,hint);
-  body.append(note,row,selection,controls,feedback,reference);
+  const hints=node('details',undefined,'puzzle-reference');
+  const hintsSummary=node('summary');
+  hints.append(hintsSummary,makeHints(view.id));
+  controls.append(submit,undo);
+  body.append(note,row,selection,controls,feedback,reference,hints);
   modalPuzzle=view.id;updatePuzzle=update;update();
   const instructions=view.ordered
     ?'Arraste os símbolos para as posições de 1 a 4. Para trocar dois símbolos, arraste um sobre o outro. Você também pode clicar nos símbolos na ordem do código.'
@@ -797,12 +867,12 @@ function route(start,target){
 }
 function showPoint(object){
   selectedPoint=object;
-  for(const control of $('landmarks').children){
+  for(const control of $('landmarks').querySelectorAll('button')){
     control.setAttribute('aria-expanded',String(control.dataset.point===object?.id));
   }
   const detail=$('landmark-detail');
   detail.hidden=!object;
-  if(object)$('landmark-description').replaceChildren(node('strong',object.label??object.title),node('span',object.purpose));
+  if(object)$('landmark-description').replaceChildren(node('strong',object.title),node('span',object.purpose));
 }
 function visit(object){
   if(!object||openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
@@ -811,16 +881,25 @@ function visit(object){
   canvas.focus({preventScroll:true});
 }
 $('landmark-go').onclick=()=>visit(selectedPoint);
-$('landmarks').replaceChildren(...objects.map(object=>{
-  const control=button(object.label??object.title,()=>{
-    goal=null;keyHeld=null;
-    showPoint(object);
-    $('landmark-detail').scrollIntoView({block:'nearest',inline:'nearest'});
-  },'quiet');
-  control.dataset.point=object.id;
-  control.setAttribute('aria-expanded','false');
-  control.setAttribute('aria-controls','landmark-detail');
-  return control;
+const pointGroups=[['beacon','Farol'],['cargo','Carga'],['trip','Orientação e embarque']];
+$('landmarks').replaceChildren(...pointGroups.map(([group,title])=>{
+  const section=node('section',undefined,'point-group');
+  section.dataset.group=group;
+  section.append(node('h4',title));
+  for(const object of objects.filter(point=>point.group===group)){
+    const control=button(object.title,()=>{
+      goal=null;keyHeld=null;showPoint(object);
+      $('landmark-detail').scrollIntoView({block:'nearest',inline:'nearest'});
+    },'quiet');
+    const check=node('span',' ✓','point-check');
+    check.hidden=true;check.setAttribute('aria-hidden','true');
+    control.append(check);
+    control.dataset.point=object.id;
+    control.setAttribute('aria-expanded','false');
+    control.setAttribute('aria-controls','landmark-detail');
+    section.append(control);
+  }
+  return section;
 }));
 canvas.onclick=event=>{
   if(openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
@@ -887,7 +966,12 @@ function frame(t){
     g.translate(-canvas.width/2-9*(1-ease),-canvas.height/2+21*(1-ease));
     drawMap(g,state.players,state.you,near,t,state.solved,read,progress>.88);
     g.restore();
-  }else drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read);
+  }else{
+    const departure=state.phase==='won'&&!reduced
+      ?departureAt===null?1:Math.min(1,(t-departureAt)/2450):0;
+    drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read,true,departure);
+    if(departureAt!==null&&departure>=1){departureAt=null;showReport();}
+  }
   if(opening&&progress===1){
     endOpening();
     dialog.classList.add('opening-brief');

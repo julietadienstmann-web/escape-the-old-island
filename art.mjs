@@ -1,6 +1,6 @@
-import { WIDTH, HEIGHT, TILE, trees, objects } from './world.mjs';
+import { WIDTH, HEIGHT, TILE, trees, objects } from './world.mjs?v=35';
 import { AVATARS } from './names.mjs';
-import { makeLandscape, drawTide, drawTree } from './landscape.mjs?v=16';
+import { makeLandscape, drawTide, drawTree } from './landscape.mjs?v=35';
 
 const sprites=AVATARS.map(name=>{
   const image=new Image();
@@ -22,10 +22,7 @@ function walkingFrame(p,t){
 }
 
 const fill=(g,color,x,y,w,h)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
-const mapLabels={
-  notice:'Aviso', log:'Diário', lookout:'Mirante', radio:'Rádio', beacon:'Farol',
-  manifest:'Manifesto', inspection:'Inspeção', cargo:'Galpão', dock:'Balsa'
-};
+const pointColors={beacon:'#41698d',cargo:'#805a31',trip:'#37695f'};
 function polygon(g,color,points){
   g.beginPath();g.moveTo(...points[0]);
   for(const point of points.slice(1))g.lineTo(...point);
@@ -144,26 +141,33 @@ const scenery=[
   ...trees.map(([x,y],i)=>({y,draw:g=>drawTree(g,x*TILE+12,y*TILE+16,i*7+Math.floor(x/2))})),
   {y:5.9,draw:g=>beacon(g,11*TILE+12,6*TILE+14)},
   {y:10.9,draw:g=>cabin(g,24*TILE+12,11*TILE+12)},
-  ...objects.map(o=>({y:o.y,draw:g=>prop(g,o)}))
+  ...objects.filter(o=>o.type!=='boat').map(o=>({y:o.y,draw:g=>prop(g,o)}))
 ];
-export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labels=true){
+export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labels=true,departure=0){
   g.drawImage(bg,-seaPadding,-seaPadding);
   drawTide(g,t);
   const avatars=players.map(p=>({y:p.y+.2,draw:ctx=>avatar(ctx,p,t,p.id===you)}));
   [...scenery,...avatars].sort((a,b)=>a.y-b.y).forEach(item=>item.draw(g));
+  const dock=objects.find(object=>object.type==='boat');
+  const x=dock.x*TILE+44+280*departure*departure,y=dock.y*TILE+34+58*departure;
+  if(departure>0){
+    for(let i=0;i<5;i++)fill(g,'#b9efdfaa',x-43-i*9,y+(i%2===0?-3:3),7+2*i,2);
+  }
+  boat(g,x,y);
   if(labels)for(const o of objects){
+    if(departure>0&&o.type==='boat')continue;
     const x=o.x*TILE+12,y=o.y*TILE+28,done=solved.includes(o.id)||read.includes(o.id);
-    const label=mapLabels[o.id];
+    const label=o.title;
     const selected=near?.id===o.id;
-    g.font='bold 13px monospace';g.textAlign='center';
+    g.font='bold 12px monospace';g.textAlign='center';
     const width=Math.ceil(g.measureText(label).width)+23;
     fill(g,'#12282c',x-width/2,y-12,width,17);
     if(selected)fill(g,'#f8dd98',x-width/2,y+4,width,2);
     const marker=x-width/2+8;
-    fill(g,done?'#527454':o.challenge!==undefined?'#af803e':'#446c66',marker-5,y-9,11,11);
+    fill(g,done?'#527454':pointColors[o.group],marker-5,y-9,11,11);
     g.font='bold 10px monospace';g.fillStyle='#fff2c9';
     g.fillText(done?'✓':o.challenge!==undefined?'!':o.type==='boat'?'→':'?',marker,y);
-    g.font='bold 13px monospace';g.fillStyle=selected?'#fff0b7':'#f5f3df';g.fillText(label,x+7,y+1);
+    g.font='bold 12px monospace';g.fillStyle=selected?'#fff0b7':'#f5f3df';g.fillText(label,x+7,y+1);
   }
   if(labels)for(const p of players)avatarTag(g,p,p.id===you);
   if(near){

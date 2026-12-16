@@ -4,15 +4,15 @@ export const DOCK = { x: 28, y: 18 };
 export const MAX_PLAYERS = 5;
 
 export const objects = [
-  { id:'notice', x:16, y:17, title:'Aviso de embarque', action:'Ler aviso', purpose:'Leia a mensagem inicial da travessia.', type:'board' },
-  { id:'log', x:7, y:10, title:'Diário do faroleiro', action:'Ler diário', purpose:'Procure uma pista sobre a ordem dos símbolos.', type:'book' },
-  { id:'lookout', x:21, y:5, title:'Placa do mirante', action:'Ler placa', purpose:'Leia outra pista sobre a ordem dos símbolos.', type:'board' },
-  { id:'radio', x:24, y:11, title:'Casa de rádio', action:'Ler mensagem', purpose:'Consulte a mensagem sobre um dos símbolos do farol.', type:'radio' },
-  { id:'beacon', x:11, y:6, title:'Painel do farol', action:'Abrir painel', purpose:'Use as três pistas para montar o código do farol.', type:'beacon', challenge:0 },
-  { id:'manifest', x:17, y:11, title:'Manifesto da balsa', action:'Ler manifesto', purpose:'Confira os tipos de carga e o limite de peso.', type:'book' },
-  { id:'inspection', x:9, y:17, title:'Posto de inspeção', action:'Ver inspeção', purpose:'Veja quais caixas estão autorizadas.', type:'board' },
-  { id:'cargo', x:24, y:16, title:'Galpão de carregamento', action:'Escolher carga', purpose:'Escolha as duas caixas que cumprem as regras.', type:'crate', challenge:1 },
-  { id:'dock', ...DOCK, title:'Embarcar para o Poppers 2.0', label:'Balsa', action:'Ver balsa', purpose:'Embarque quando o farol estiver aceso e a carga estiver liberada.', type:'boat' }
+  { id:'notice', group:'trip', x:16, y:17, title:'Aviso de embarque', action:'Ler aviso', purpose:'Leia a mensagem inicial da travessia.', type:'board' },
+  { id:'log', group:'beacon', x:7, y:10, title:'Diário do faroleiro', action:'Ler diário', purpose:'Procure uma pista sobre a ordem dos símbolos.', type:'book' },
+  { id:'lookout', group:'beacon', x:21, y:5, title:'Placa do mirante', action:'Ler placa', purpose:'Leia outra pista sobre a ordem dos símbolos.', type:'board' },
+  { id:'radio', group:'beacon', x:24, y:11, title:'Casa de rádio', action:'Ler mensagem', purpose:'Consulte a mensagem sobre um dos símbolos do farol.', type:'radio' },
+  { id:'beacon', group:'beacon', x:11, y:6, title:'Painel do farol', action:'Abrir painel', purpose:'Use as três pistas para montar o código do farol.', type:'beacon', challenge:0 },
+  { id:'manifest', group:'cargo', x:17, y:11, title:'Manifesto da balsa', action:'Ler manifesto', purpose:'Confira os tipos de carga e o limite de peso.', type:'book' },
+  { id:'inspection', group:'cargo', x:9, y:17, title:'Posto de inspeção', action:'Ver inspeção', purpose:'Veja quais caixas estão autorizadas.', type:'board' },
+  { id:'cargo', group:'cargo', x:24, y:16, title:'Galpão de carregamento', action:'Escolher carga', purpose:'Escolha as duas caixas que cumprem as regras.', type:'crate', challenge:1 },
+  { id:'dock', group:'trip', ...DOCK, title:'Balsa', action:'Ver balsa', purpose:'Embarque quando o farol estiver aceso e a carga estiver liberada.', type:'boat' }
 ];
 
 export const paths = [
