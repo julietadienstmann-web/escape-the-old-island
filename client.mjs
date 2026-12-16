@@ -136,7 +136,9 @@ function receive(next){
     canvas.focus({preventScroll:true});
   }
   state=next;skew=Date.now()-next.serverTime;
-  $('landmark-go').hidden=next.phase!=='active'&&!next.admin;
+  const canWalk=next.phase==='active'||next.admin;
+  $('landmark-go').disabled=!canWalk;
+  $('landmark-go').textContent=canWalk?'Ir até o local':next.phase==='waiting'?'Aguardando a largada':'Rodada encerrada';
   startOpening();
   const hash=JSON.stringify([next.code,next.phase,next.you,next.admin,next.teamName,next.notice,next.deadline,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
@@ -862,7 +864,11 @@ function frame(t){
   if(openingAt===null&&!dialog.open&&t>=nextMove&&!movement){
     if(keyHeld)move(...keys[keyHeld]);
     else if(goal&&distance(p,goal)<=goal.radius){const target=goal.object;goal=null;if(target)inspect(target);}
-    else if(goal){const step=route(p,goal);if(step)move(...step);else goal=null;}
+    else if(goal){
+      const step=route(p,goal);
+      if(step)move(...step);
+      else{message('Não encontrei um caminho até esse ponto. Tente andar com as setas.');goal=null;}
+    }
   }
   if(state.phase==='active'||state.phase==='waiting'){
     const left=state.deadline?Math.max(0,Math.ceil((state.deadline-Date.now()+skew)/1000)):1200;

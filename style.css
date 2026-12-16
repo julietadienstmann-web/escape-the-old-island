@@ -203,7 +203,9 @@ html{scrollbar-gutter:stable}
 .arrow-pad button:nth-child(3){grid-column:2;grid-row:2}
 .arrow-pad button:nth-child(4){grid-column:3;grid-row:2}
 .landmark-panel{padding:.46rem .55rem;background:var(--surface);border:1px solid var(--border)}
-.landmark-panel h3{font-size:.76rem;color:var(--mint);margin-bottom:.3rem}
+.landmark-heading{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.16rem .5rem;margin-bottom:.32rem}
+.landmark-panel h3{font-size:.76rem;color:var(--mint)}
+.landmark-heading small{font-size:.73rem}
 .landmarks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.27rem}
 .landmarks button{text-align:left;overflow-wrap:anywhere;font-size:.76rem;padding:.25rem .42rem;line-height:1.2;min-height:29px}
 .callout{font-size:.82rem;max-width:calc(100% - 1rem);min-width:0}
