@@ -132,7 +132,7 @@ html{scrollbar-gutter:stable}
 .invite-card>strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .invite-card .crew{min-height:0;overflow:auto;scrollbar-gutter:stable}
 .invite-card .crew-item:not(:last-child){margin-bottom:.18rem}
-.table-wrap{min-height:7rem;max-height:15rem}
+.table-wrap{min-height:7rem}
 #panel{height:min(510px,86dvh);scrollbar-gutter:stable}
 #game .summary{height:5rem}
 #objective{overflow-wrap:anywhere}
@@ -247,3 +247,19 @@ html{scrollbar-gutter:stable}
 
 .finish-score{color:var(--mint);font-weight:750}
 #panel-content details+button,#panel-content details+button+button{margin-top:.65rem}
+
+#event-ranking th,#event-ranking td{background:#14262b;vertical-align:middle}
+#event-ranking tr:nth-child(even)>*{background:#192d31}
+#event-ranking tr:first-child .ranking-position{color:var(--sand)}
+#event-ranking .ranking-name{display:block;color:var(--text);font-size:.95rem}
+.ranking-position,.ranking-points{font:750 1rem var(--mono);font-variant-numeric:tabular-nums;color:var(--mint)}
+#event-ranking .ranking-members{
+  display:flex;flex-wrap:wrap;gap:.23rem;list-style:none;margin:.22rem 0 0;padding:0;
+}
+.ranking-player{
+  display:flex;align-items:center;gap:.27rem;white-space:nowrap;padding:.06rem .34rem;
+  border:1px solid #385359;border-radius:3px;color:var(--muted);font-size:.71rem;font-weight:600;
+}
+.ranking-player .avatar-icon{width:14px;height:21px}
+.ranking-player .avatar-icon img{width:56px;height:84px}
+.table-wrap table{min-width:450px}

@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs?v=14';
 import { drawMap } from './art.mjs?v=16';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=19';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=20';
 import { prepareMusic, playIntro, playTimeUp, stopMusic } from './intro-audio.mjs?v=18';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -360,7 +360,22 @@ function board(view){
   $('event-ranking').replaceChildren(...view.ranking.map(row=>{
     const tr=node('tr');
     const elapsed=row.elapsed===null?'—':Math.floor(row.elapsed/60000)+':'+String(Math.floor(row.elapsed/1000)%60).padStart(2,'0')+'.'+String(row.elapsed%1000).padStart(3,'0');
-    for(const data of [row.rank+'º',row.name,row.points,elapsed,roomPhases[row.phase]])tr.append(node('td',String(data)));
+    const team=node('th',undefined,'ranking-team');
+    team.scope='row';
+    team.append(node('span',row.name,'ranking-name'));
+    const participants=row.participants??[];
+    if(participants.length){
+      const list=node('ul',undefined,'ranking-members');
+      list.setAttribute('aria-label','Integrantes de '+row.name);
+      for(const player of participants){
+        const item=node('li',undefined,'ranking-player');
+        item.append(avatarIcon(player.avatar),node('span',player.name));
+        list.append(item);
+      }
+      team.append(list);
+    }
+    tr.append(node('td',row.rank+'º','ranking-position'),team,
+      node('td',String(row.points),'ranking-points'),node('td',elapsed),node('td',roomPhases[row.phase]));
     return tr;
   }));
 }

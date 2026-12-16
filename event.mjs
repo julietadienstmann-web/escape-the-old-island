@@ -11,20 +11,25 @@ function fail(text){return new Error(text);}
 export function createEvent(code,count,publish,now=Date.now){
   const rooms=new Map(), memberships=new Map();
   const calls=new Map(), removed=new Set();
-  let adminRoom=null;
+  let adminRoom=null, anonymousSerial=0;
   const ADMIN_ID=Symbol('organizer');
   function makeRoom(eventCode=null,team=null){
     let code;
     do{code=roomCode(5);}while(rooms.has(code));
     const room={code,eventCode,team,teamName:'Sala '+team,played:false,admin:null,phase:'waiting',deadline:null,started:null,ended:null,lastScoreAt:null,host:0,
-      created:now(),members:new Map(),read:new Set(),solved:new Set(),hints:new Map(),
+      created:now(),members:new Map(),participants:new Map(),read:new Set(),solved:new Set(),hints:new Map(),
       notice:eventCode?'A organização iniciará todas as ilhas ao mesmo tempo.':'Compartilhe o código e espere sua equipe chegar.'};
     rooms.set(code,room);
     return room;
   }
+  function remember(room,player){
+    room.participants.set(nameKey(player.name),{id:player.id,name:player.name,avatar:player.avatar});
+    room.played=true;
+  }
   function startRoom(room,start){
     room.played=room.members.size>0;room.phase='active';room.started=start;room.deadline=start+ROUND;
     room.notice='';
+    for(const player of room.members.values())remember(room,player);
   }
   function points(room){
     const evidence=[...room.read].filter(id=>SCORED_CLUES.has(id)).length;
@@ -35,7 +40,9 @@ export function createEvent(code,count,publish,now=Date.now){
     for(const room of entries)if(advance(room))broadcast(room);
     const order=entries.filter(room=>room.played||room.members.size>0).map(room=>({
       team:room.team,name:room.teamName,size:room.members.size,phase:room.phase,points:points(room),
-      elapsed:room.lastScoreAt===null?null:room.lastScoreAt-room.started
+      elapsed:room.lastScoreAt===null?null:room.lastScoreAt-room.started,
+      participants:[...(room.phase==='waiting'?room.members:room.participants).values()]
+        .map(({name,avatar})=>({name,avatar}))
     })).sort((a,b)=>b.points-a.points||(a.elapsed??Infinity)-(b.elapsed??Infinity)||a.team-b.team);
     let rank=0,previous=null;
     const ranking=order.map((row,i)=>{
@@ -163,12 +170,12 @@ export function createEvent(code,count,publish,now=Date.now){
     if(room.members.size>=MAX_PLAYERS)throw fail('A sala já tem cinco pessoas.');
     const slots=new Set([...room.members.values()].map(p=>p.slot));
     const slot=COLORS.findIndex((_,i)=>!slots.has(i));
-    const name=profile.nick?safeName(profile.nick,'nick'):'Pessoa '+(slot+1);
-    if([...room.members.values()].some(other=>nameKey(other.name)===nameKey(name)))throw fail('Esse apelido está em uso nesta sala. Se você já entrou em outra aba, volte para ela ou feche a outra aba e tente de novo.');
     if(profile.avatar!==undefined&&!AVATARS.includes(profile.avatar))throw fail('Escolha um dos avatares disponíveis.');
+    const name=profile.nick?safeName(profile.nick,'nick'):'Pessoa '+(++anonymousSerial);
+    if([...room.members.values()].some(other=>nameKey(other.name)===nameKey(name)))throw fail('Esse apelido está em uso nesta sala. Se você já entrou em outra aba, volte para ela ou feche a outra aba e tente de novo.');
     const p={id,slot,name,avatar:profile.avatar??AVATARS[slot],...SPAWN,color:COLORS[slot],direction:'down',lastStep:-Infinity,online:true};
     room.members.set(id,p);memberships.set(id,roomCode);
-    if(room.phase==='active')room.played=true;
+    if(room.phase==='active')remember(room,p);
     broadcast(room);
     return state(room,p);
   }
@@ -203,6 +210,10 @@ export function createEvent(code,count,publish,now=Date.now){
     if(!player)throw fail('Essa pessoa já saiu ou mudou de sala.');
     if(remove){
       removed.add(player.id);
+      const key=nameKey(player.name);
+      for(const room of rooms.values()){
+        if(room.participants.get(key)?.id===player.id)room.participants.delete(key);
+      }
       leave(player.id,source);
       if(player.online)publish(player.id,{removed:true});
       return eventState(event,null);
@@ -219,9 +230,10 @@ export function createEvent(code,count,publish,now=Date.now){
     const used=new Set([...target.members.values()].map(other=>other.slot));
     const slot=COLORS.findIndex((_,index)=>!used.has(index));
     leave(player.id,source);
-    target.members.set(player.id,{...player,slot,...SPAWN,color:COLORS[slot],direction:'down',lastStep:-Infinity});
+    const transferred={...player,slot,...SPAWN,color:COLORS[slot],direction:'down',lastStep:-Infinity};
+    target.members.set(player.id,transferred);
     memberships.set(player.id,target.code);
-    if(target.phase==='active')target.played=true;
+    if(target.phase==='active')remember(target,transferred);
     broadcast(target);
     return eventState(event,null);
   }

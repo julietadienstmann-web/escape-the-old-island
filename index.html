@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=19">
+<link rel="stylesheet" href="./style.css?v=20">
 <header class="top"><span class="brand"><img src="./poppers2.png" width="854" height="660" alt="">POPPERS 2.0</span><div class="top-tools"><span id="connection" role="status"></span><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></div></header>
 <main>
 <section id="lobby" class="lobby">
@@ -62,7 +62,7 @@
   <section class="panel">
     <h3>Ranking por equipe</h3>
     <p class="status">10 pts por pista do enigma · 100 por desafio · 50 pelo embarque. Entre as equipes que embarcarem, vence quem embarcar primeiro. Em empate de pontos, vale quem chegou à pontuação antes.</p>
-    <div class="table-wrap"><table><thead><tr><th scope="col">Posição</th><th scope="col">Equipe</th><th scope="col">Pontos</th><th scope="col">Tempo</th><th scope="col">Situação</th></tr></thead><tbody id="event-ranking"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Posição</th><th scope="col">Equipe e integrantes</th><th scope="col">Pontos</th><th scope="col">Tempo</th><th scope="col">Situação</th></tr></thead><tbody id="event-ranking"></tbody></table></div>
     <p id="no-ranking" class="status">O ranking aparece quando uma equipe entra.</p>
   </section>
   </div>
@@ -111,5 +111,5 @@
 </main>
 <dialog id="panel" aria-labelledby="dialog-title"><button type="button" id="close-panel" class="quiet close-panel" aria-label="Fechar janela" title="Fechar janela">×</button><section id="panel-content"></section><button type="button" data-music-toggle aria-label="Silenciar música" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9Z"/><path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="sound-slash" d="m4 3 16 18"/></svg></button></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=19.1"></script>
+<script type="module" src="./client.mjs?v=20"></script>
 </html>
