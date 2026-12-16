@@ -1,6 +1,6 @@
 import { TILE, distance, objects, walkable } from './world.mjs';
 import { drawCover, drawMap } from './art.mjs';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=2';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
