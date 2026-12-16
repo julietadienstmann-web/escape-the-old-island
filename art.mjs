@@ -1,4 +1,4 @@
-import { WIDTH, HEIGHT, TILE, BOARDING_TILES, trees, objects } from './world.mjs?v=42';
+import { WIDTH, HEIGHT, TILE, FERRY, BOARDING_TILES, trees, objects } from './world.mjs?v=43';
 import { AVATARS } from './names.mjs';
 import { makeLandscape, drawTide, drawTree } from './landscape.mjs?v=35';
 
@@ -136,6 +136,7 @@ function avatarTag(g,p,active){
 
 const seaPadding=192;
 const bg=makeLandscape(seaPadding);
+const ferrySeats=[[-41,-1],[-21,2],[-1,5],[19,5],[39,1]];
 const scenery=[
   ...trees.map(([x,y],i)=>({y,draw:g=>drawTree(g,x*TILE+12,y*TILE+16,i*7+Math.floor(x/2))})),
   {y:5.9,draw:g=>beacon(g,11*TILE+12,6*TILE+14)},
@@ -147,48 +148,52 @@ export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labe
   drawTide(g,t);
   const ashore=players.filter(player=>!player.boarded);
   const avatars=ashore.map(p=>({y:p.y+.2,draw:ctx=>avatar(ctx,p,t,p.id===you)}));
-  [...scenery,...avatars].sort((a,b)=>a.y-b.y).forEach(item=>item.draw(g));
-  const dock=objects.find(object=>object.type==='boat');
-  const x=dock.x*TILE+44+280*departure*departure,y=dock.y*TILE+34+58*departure;
+  const x=FERRY.x+280*departure*departure,y=FERRY.y+58*departure;
   if(departure>0){
     for(let i=0;i<5;i++)fill(g,'#b9efdfaa',x-43-i*9,y+(i%2===0?-3:3),7+2*i,2);
   }
   boat(g,x,y);
   if(showBoarding){
     const [access]=BOARDING_TILES;
-    const width=BOARDING_TILES.length*TILE;
-    g.strokeStyle='#ffe2a0';g.lineWidth=2;
-    g.strokeRect(access.x*TILE+1,access.y*TILE+1,width-2,TILE-2);
-    const labelX=access.x*TILE+width/2,labelY=access.y*TILE-7;
-    fill(g,'#12282c',labelX-35,labelY-12,70,17);
-    g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#ffe2a0';
-    g.fillText('Suba aqui',labelX,labelY);
+    const left=access.x*TILE, top=access.y*TILE-9, width=BOARDING_TILES.length*TILE;
+    fill(g,'#372b20',left-1,top-1,width+2,24);
+    fill(g,'#ffd78b',left,top,width,22);
+    for(const tile of BOARDING_TILES){
+      const cx=(tile.x+.5)*TILE;
+      polygon(g,'#4b3826',[[cx-7,top+5],[cx,top+11],[cx+7,top+5],[cx+7,top+10],[cx,top+17],[cx-7,top+10]]);
+    }
   }
+  [...scenery,...avatars].sort((a,b)=>a.y-b.y).forEach(item=>item.draw(g));
   const aboard=passengers??players.filter(player=>player.boarded);
-  const seats=[[-41,-1],[-21,2],[-1,5],[19,5],[39,1]];
-  for(const [index,player] of aboard.entries()){
-    const [dx,dy]=seats[index];
+  for(const player of aboard){
+    const [dx,dy]=ferrySeats[player.id];
     g.save();g.translate(x+dx,y+dy);g.scale(.53,.53);
     avatar(g,{...player,x:-.5,y:-.5,direction:'down'},0,player.id===you);
     g.restore();
   }
   if(labels)for(const o of objects){
     if(departure>0&&o.type==='boat')continue;
-    const x=o.x*TILE+12,y=o.y*TILE+28,done=solved.includes(o.id)||read.includes(o.id);
+    const isFerry=o.type==='boat';
+    const x=isFerry?FERRY.x:o.x*TILE+12,y=isFerry?FERRY.y+39:o.y*TILE+28;
+    const done=solved.includes(o.id)||read.includes(o.id);
     const label=o.title;
     const selected=near?.id===o.id;
     g.font='bold 12px monospace';g.textAlign='center';
-    const width=Math.ceil(g.measureText(label).width)+23;
+    const width=Math.ceil(g.measureText(label).width)+(isFerry?14:23);
     fill(g,'#12282c',x-width/2,y-12,width,17);
     if(selected)fill(g,'#f8dd98',x-width/2,y+4,width,2);
+    if(isFerry){
+      g.fillStyle='#fff0b7';g.fillText(label,x,y+1);
+      continue;
+    }
     const marker=x-width/2+8;
     fill(g,done?'#527454':pointColors[o.group],marker-5,y-9,11,11);
     g.font='bold 10px monospace';g.fillStyle='#fff2c9';
-    g.fillText(done?'✓':o.challenge!==undefined?'!':o.type==='boat'?'→':'?',marker,y);
+    g.fillText(done?'✓':o.challenge!==undefined?'!':'?',marker,y);
     g.font='bold 12px monospace';g.fillStyle=selected?'#fff0b7':'#f5f3df';g.fillText(label,x+7,y+1);
   }
   if(labels)for(const p of ashore)avatarTag(g,p,p.id===you);
-  if(near){
+  if(near&&near.type!=='boat'){
     g.strokeStyle='#fff1bc';g.lineWidth=2;g.strokeRect(near.x*TILE+2,near.y*TILE+2,20,20);
   }
 }

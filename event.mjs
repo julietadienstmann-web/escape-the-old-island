@@ -1,7 +1,7 @@
 import { clues, puzzles, validate } from './puzzles.mjs?v=35';
 import { AVATARS, nameKey, safeName } from './names.mjs';
 import { roomCode } from './room-code.mjs';
-import { MAX_PLAYERS, SPAWN, distance, isBoardingTile, objects, walkable } from './world.mjs?v=42';
+import { MAX_PLAYERS, SPAWN, distance, isBoardingTile, objects, walkable } from './world.mjs?v=43';
 
 const MINUTE=60_000, ROUND=20*MINUTE;
 const SCORED_CLUES=new Set(puzzles.flatMap(puzzle=>puzzle.needs));

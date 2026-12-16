@@ -1,7 +1,7 @@
 import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
-import { TILE, distance, objects, walkable } from './world.mjs?v=42';
-import { drawMap } from './art.mjs?v=42';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=42';
+import { TILE, FERRY, BOARDING_TILES, distance, objects, walkable } from './world.mjs?v=43';
+import { drawMap } from './art.mjs?v=43';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=43';
 import { prepareMusic, playIntro, playTimeUp, playDeparture, stopMusic } from './intro-audio.mjs?v=40';
 import { formatInvite, parseInvite } from './room-code.mjs';
 import { canOrganize } from './organizer-access.mjs';
@@ -966,10 +966,22 @@ $('landmarks').replaceChildren(...pointGroups.map(([group,title])=>{
 canvas.onclick=event=>{
   if(openingAt!==null||(state?.phase!=='active'&&!state?.admin))return;
   const box=canvas.getBoundingClientRect();
-  const x=Math.floor((event.clientX-box.left)*canvas.width/box.width/TILE);
-  const y=Math.floor((event.clientY-box.top)*canvas.height/box.height/TILE);
+  const mapX=(event.clientX-box.left)*canvas.width/box.width;
+  const mapY=(event.clientY-box.top)*canvas.height/box.height;
+  const x=Math.floor(mapX/TILE),y=Math.floor(mapY/TILE);
+  const p=state.players.find(player=>player.id===state.you);
+  if(!p)return;
+  const ferryClicked=Math.abs(mapX-FERRY.x)<=62&&mapY>=FERRY.y-27&&mapY<=FERRY.y+44;
+  if(ferryClicked&&!state.admin&&state.solved.includes('cargo')){
+    if(p.boarded)inspect(dock);
+    else{
+      const access=BOARDING_TILES.reduce((nearest,tile)=>distance(p,tile)<distance(p,nearest)?tile:nearest);
+      keyHeld=null;goal={...access,radius:0};
+    }
+    return;
+  }
+  if(p.boarded)return;
   const object=objects.find(o=>o.x===x&&o.y===y);
-  if(state.players.find(player=>player.id===state.you)?.boarded){inspect(dock);return;}
   if(object){showPoint(object);visit(object);}
   else if(walkable(x,y))goal={x,y,radius:0};
 };
@@ -1001,7 +1013,6 @@ function frame(t){
   const p=state.players.find(person=>person.id===state.you);
   if(!p)return;
   const readyToBoard=state.phase==='active'&&state.solved.includes('cargo')&&!state.admin;
-  const showBoarding=readyToBoard&&!p.boarded&&distance(p,dock)<=5;
   near=openingAt===null&&(state.phase==='active'||state.admin)
     ?p.boarded?dock:objects.filter(o=>!(readyToBoard&&o===dock)&&distance(p,o)<=2)
       .sort((a,b)=>distance(p,a)-distance(p,b))[0]
@@ -1037,7 +1048,7 @@ function frame(t){
   }else{
     const departure=state.phase==='won'&&!reduced
       ?departureAt===null?1:Math.min(1,(t-departureAt)/2450):0;
-    drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read,true,departure,state.passengers,showBoarding);
+    drawMap(g,state.players,state.you,near,reduced?0:t,state.solved,read,true,departure,state.passengers,readyToBoard);
     if(departureAt!==null&&departure>=1){
       departureAt=null;$('room-actions').inert=false;showReport();
     }
