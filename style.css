@@ -76,3 +76,5 @@ th{font-size:.82rem;color:var(--muted)}
 .invite-card{display:grid;gap:.35rem;background:#14262b;padding:.5rem;border:1px solid var(--border)}
 .invite-card a{color:var(--mint);font-weight:720}
 .invite-card button{font-size:.8rem}
+
+#play-solo{margin-top:.35rem}

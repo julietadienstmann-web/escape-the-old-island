@@ -1,6 +1,6 @@
 import { TILE, distance, objects, walkable } from './world.mjs';
 import { drawCover, drawMap } from './art.mjs';
-import { rpc, subscribe } from './network.mjs';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
@@ -15,6 +15,7 @@ const invitedRoom=query.get('ilha');
 const invitedEvent=query.get('evento');
 $('guest-join').hidden=!invitedRoom;
 $('organizer-tools').hidden=Boolean(invitedRoom);
+$('play-solo').hidden=Boolean(invitedRoom);
 if(invitedRoom)$('invited-room').textContent='Convite da sala '+invitedRoom.slice(0,12);
 function message(text){$('game-status').textContent=text;}
 function node(tag,text,klass){
@@ -36,7 +37,9 @@ function receive(next){
   const hash=JSON.stringify([next.phase,next.you,next.host,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.online])]);
   if(hash!==rendered){
     rendered=hash;
-    $('room-code').textContent=next.code;
+    $('room-code').textContent=next.solo?'Solo':next.code;
+    $('room-kind').textContent=next.solo?'Partida individual':'Sala online';
+    $('invite').hidden=Boolean(next.solo);
     $('room-points').textContent=(next.team?'Equipe '+next.team+' · ':'')+next.points+' pts';
     $('open-ranking').hidden=!next.eventCode;
     $('objective').textContent=next.phase==='waiting'?'Aguardando a equipe':
@@ -46,7 +49,7 @@ function receive(next){
     $('start').hidden=!(next.host&&next.phase==='waiting');
     const finished=next.phase==='won'||next.phase==='expired';
     $('report').hidden=!finished;
-    $('crew').replaceChildren(...next.players.map(p=>node('li',(p.online?'● ':'○ ')+p.name+(p.id===next.you?' (você)':''))));
+    $('crew').replaceChildren(...next.players.map(p=>node('li',next.solo?'● Você':(p.online?'● ':'○ ')+p.name+(p.id===next.you?' (você)':''))));
     const notebook=$('notebook');
     const open=new Set([...notebook.querySelectorAll('details[open]')].map(el=>el.dataset.clue));
     notebook.replaceChildren(...next.notebook.map(clue=>{
@@ -71,15 +74,24 @@ async function join(){
   try{
     rendered='';
     const joined=await api('/room',{room:invitedRoom});
-    stopEvent();$('lobby').hidden=true;$('game').hidden=false;
-    receive(joined);listen();canvas.focus({preventScroll:true});
+    showGame(joined);
   }catch(error){$('lobby-error').textContent=error.message;}
   finally{$('join').disabled=false;}
 }
+function showGame(joined){
+  rendered='';
+  stopEvent();$('lobby').hidden=true;$('game').hidden=false;
+  receive(joined);listen();canvas.focus({preventScroll:true});
+}
+$('play-solo').onclick=()=>{
+  $('lobby-error').textContent='';
+  try{showGame(startSolo());}
+  catch(error){$('lobby-error').textContent=error.message;}
+};
 $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
 $('leave').onclick=()=>{
-  stream?.close();state=null;goal=null;keyHeld=null;near=null;
+  stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;
   $('game').hidden=true;$('lobby').hidden=false;$('connection').textContent='';
 };
 $('invite').onclick=async()=>{
@@ -201,7 +213,7 @@ function showReport(){
   const won=state.phase==='won';
   const body=node('div');
   if(!won)for(const [i,answer] of state.solutions.entries()) body.append(node('p',(i+1)+'. '+answer));
-  body.append(node('p',state.points+' pontos para a equipe.'));
+  body.append(node('p',state.points+(state.solo?' pontos na partida solo.':' pontos para a equipe.')));
   body.append(node('p','O que do nosso jeito de trabalhar merece atravessar com a gente?'));
   if(state.eventCode)body.append(button('Ver ranking do evento',()=>{
     dialog.close();openEvent(state.eventCode);

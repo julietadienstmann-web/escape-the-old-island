@@ -4,6 +4,7 @@ const eventID = /^[a-f0-9]{32}$/;
 const SOURCE = '0.peerjs.com';
 const MAX_LINKS = 48;
 let peer, link, connecting, host, currentEvent, watcher, ticker;
+let soloEvent, soloTicker;
 const pending = new Map();
 const guests = new Map();
 let requestId=0;
@@ -95,7 +96,25 @@ function requestLink(code){
   return connecting;
 }
 
+const SOLO_ID='solo-player';
+const soloView=state=>({...state,solo:true,eventCode:null,team:null});
+
+export function startSolo(){
+  stopSolo();
+  soloEvent=createEvent('solo',1,(_id,state)=>watcher?.update(soloView(state)));
+  const room=soloEvent.run(null,'/ranking',{},true).rooms[0].code;
+  soloEvent.run(SOLO_ID,'/room',{room});
+  soloEvent.run(null,'/event/start',{},true);
+  soloTicker=setInterval(()=>soloEvent.tick(),750);
+  return soloView(soloEvent.run(SOLO_ID,'/room',{room}));
+}
+export function stopSolo(){
+  clearInterval(soloTicker);
+  soloEvent=null;
+}
+
 export async function rpc(cmd,body={},event){
+  if(soloEvent&&cmd==='/action')return soloEvent.run(SOLO_ID,cmd,body);
   if(cmd==='/event')return create(body);
   if(host) {
     if(cmd==='/room')throw Error('Organize pela aba do painel. Para jogar também, abra o convite em uma nova aba.');
@@ -113,6 +132,7 @@ export async function rpc(cmd,body={},event){
 
 export function subscribe(update,status){
   watcher={update,status};
-  if(link?.open)status('Conectado');
+  if(soloEvent)status('Modo solo');
+  else if(link?.open)status('Conectado');
   return {close(){watcher=null;}};
 }

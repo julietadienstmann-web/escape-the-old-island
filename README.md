@@ -9,6 +9,10 @@ Escape room cooperativo de navegador. O painel cria de uma a doze ilhas independ
 
 A pontuação dá 10 por pista inédita de um enigma, 100 pelo farol, 100 pela carga e 50 pelo embarque. A pontuação máxima é de 300. Pontos parciais permanecem no ranking quando o tempo acaba. A primeira equipe a atingir a última pontuação ganha o desempate entre equipes com o mesmo total. Para testar localmente, sirva esta pasta por HTTP, por exemplo com `python3 -m http.server 8080`, e abra duas abas ou navegadores distintos.
 
+## Jogar sozinho
+
+Na tela inicial, escolha **Jogar sozinho**. Os dois enigmas, o mapa e os 20 minutos são os mesmos. As pistas entram no seu diário e o resultado aparece ao final. A partida solo fica nesta aba, sem convite e sem conexão com o serviço de salas. O placar de um evento inclui as pontuações das equipes que entraram pelos convites do painel.
+
 ## Dados e conexão
 
 A versão pública usa avatares com rótulos automáticos e ranking por equipe, sem formulário de cadastro. Convites usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
