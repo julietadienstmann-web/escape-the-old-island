@@ -1,6 +1,7 @@
+import { AVATARS, TEAM_LENGTH, safeName } from './names.mjs';
 import { TILE, distance, objects, walkable } from './world.mjs';
-import { drawCover, drawMap } from './art.mjs?v=6';
-import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=4';
+import { drawCover, drawMap } from './art.mjs?v=7';
+import { rpc, subscribe, startSolo, stopSolo } from './network.mjs?v=7';
 
 const $=id=>document.getElementById(id);
 const canvas=$('map'),g=canvas.getContext('2d');
@@ -8,7 +9,7 @@ const dialog=$('panel'), reduced=matchMedia('(prefers-reduced-motion: reduce)').
 const keys={ArrowUp:[0,-1],w:[0,-1],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowRight:[1,0],d:[1,0]};
 const hops=[[0,-1],[-1,0],[0,1],[1,0]];
 let state, stream, near, modalPuzzle, keyHeld, movement=false, nextMove=0, goal, lastDraw=0, skew=0, rendered='';
-let eventView, eventCode, eventHash='', eventTimer, eventSequence=0, pendingBrief=null;
+let eventView, eventCode, eventHash='', eventTimer, eventSequence=0, pendingBrief=null, chosenAvatar=AVATARS[0];
 const briefings=[
   {
     title:'Acendam o farol',
@@ -48,27 +49,58 @@ function button(title,action,klass){
   return el;
 }
 const api=(path,data)=>rpc(path,data,invitedEvent);
-const action=(name,data={})=>api('/action',{action:name,room:state.code,...data});
+const action=(name,data={})=>api(state.admin?'/admin/action':'/action',{action:name,room:state.code,...data});
+const avatarNames=['Explorador','Arqueira','Fazendeiro','Mago','Princesa'];
+function avatarIcon(avatar){
+  const icon=node('span',undefined,'avatar-icon');
+  const img=node('img');
+  img.src='./avatars/'+(AVATARS.includes(avatar)?avatar:AVATARS[0])+'.png';
+  img.alt='';
+  icon.append(img);
+  return icon;
+}
+for(const [index,avatar] of AVATARS.entries()){
+  const picker=button(avatarNames[index],()=>{
+    chosenAvatar=avatar;
+    for(const control of $('avatar-picker').children)control.setAttribute('aria-pressed',String(control.dataset.avatar===avatar));
+  },'avatar-choice');
+  picker.dataset.avatar=avatar;
+  picker.setAttribute('aria-pressed',String(avatar===chosenAvatar));
+  picker.prepend(avatarIcon(avatar));
+  $('avatar-picker').append(picker);
+}
+function profile(){
+  const nick=$('nick').value.trim();
+  return {avatar:chosenAvatar,nick:nick?safeName(nick,'nick'):''};
+}
+const roomPhases={waiting:'Aguardando',active:'Jogando',expired:'Tempo esgotado',won:'Embarcou',left:'Equipe desistiu'};
 function receive(next){
   const last=state?.phase, lastStage=state?.solved.length;
   state=next;skew=Date.now()-next.serverTime;
-  const hash=JSON.stringify([next.phase,next.you,next.host,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.online])]);
+  const hash=JSON.stringify([next.phase,next.you,next.admin,next.teamName,next.notice,next.points,next.solved,next.notebook,next.players.map(p=>[p.id,p.name,p.avatar,p.online,p.admin])]);
   if(hash!==rendered){
     rendered=hash;
     $('room-code').textContent=next.solo?'Solo':next.code;
-    $('room-kind').textContent=next.solo?'Partida individual':'Sala online';
-    $('invite').hidden=Boolean(next.solo);
+    $('room-kind').textContent=next.solo?'Partida individual':next.admin?'Modo Admin · observação':'Sala online';
+    $('leave').textContent=next.admin?'Voltar ao painel':'Sair da sala';
+    $('invite').hidden=Boolean(next.solo||next.admin);
+    $('edit-team').hidden=Boolean(next.solo||next.admin)||!['waiting','active'].includes(next.phase);
     $('briefing-help').hidden=next.phase!=='active';
-    $('room-points').textContent=(next.team?'Equipe '+next.team+' · ':'')+next.points+' pts';
-    $('open-ranking').hidden=!next.eventCode;
+    $('room-points').textContent=(next.team?next.teamName+' · ':'')+next.points+' pts';
+    $('open-ranking').hidden=!next.eventCode||next.admin;
     $('objective').textContent=next.phase==='waiting'?'Aguardando a equipe':
-      next.phase==='won'?'Chegada ao Poppers 2.0':next.phase==='expired'?'Fim do turno':
+      next.phase==='won'?'Chegada ao Poppers 2.0':next.phase==='expired'||next.phase==='left'?'Fim do turno':
       next.solved.length===0?'Reativem o farol':next.solved.length===1?'Preparem a carga':'Reúnam-se no cais';
     message(next.notice);
     $('start').hidden=!(next.host&&next.phase==='waiting');
-    const finished=next.phase==='won'||next.phase==='expired';
-    $('report').hidden=!finished;
-    $('crew').replaceChildren(...next.players.map(p=>node('li',next.solo?'● Você':(p.online?'● ':'○ ')+p.name+(p.id===next.you?' (você)':''))));
+    const finished=['won','expired','left'].includes(next.phase);
+    $('report').hidden=!finished||next.admin;
+    $('crew').replaceChildren(...next.players.map(p=>{
+      const item=node('li',undefined,p.online?'crew-item':'crew-item offline');
+      item.append(avatarIcon(p.avatar),node('span',p.name+(p.id===next.you?' (você)':'')));
+      if(p.admin)item.append(node('span','Admin','admin-chip'));
+      return item;
+    }));
     const notebook=$('notebook');
     const open=new Set([...notebook.querySelectorAll('details[open]')].map(el=>el.dataset.clue));
     notebook.replaceChildren(...next.notebook.map(clue=>{
@@ -79,12 +111,13 @@ function receive(next){
       return details;
     }));
     $('empty').hidden=next.notebook.length>0;
-    if(next.phase==='active'&&(last!=='active'||next.solved.length!==lastStage)){
+    $('empty').textContent=next.solo?'As pistas que você ler serão registradas aqui.':'As pistas lidas pela equipe serão registradas aqui.';
+    if(!next.admin&&next.phase==='active'&&(last!=='active'||next.solved.length!==lastStage)){
       pendingBrief=next.solved.length;
       if(modalPuzzle&&next.solved.includes(modalPuzzle)&&dialog.open)dialog.close();
       else openPendingBrief();
     }
-    if(finished&&next.phase!==last){pendingBrief=null;showReport();}
+    if(!next.admin&&finished&&next.phase!==last){pendingBrief=null;showReport();}
   }
 }
 function listen(){
@@ -96,7 +129,7 @@ async function join(){
   $('join').disabled=true;
   try{
     rendered='';
-    const joined=await api('/room',{room:invitedRoom});
+    const joined=await api('/room',{room:invitedRoom,...profile()});
     showGame(joined);
   }catch(error){$('lobby-error').textContent=error.message;}
   finally{$('join').disabled=false;}
@@ -109,14 +142,44 @@ function showGame(joined){
 }
 $('play-solo').onclick=()=>{
   $('lobby-error').textContent='';
-  try{showGame(startSolo());}
+  try{showGame(startSolo(profile()));}
   catch(error){$('lobby-error').textContent=error.message;}
 };
 $('join').onclick=join;
 $('start').onclick=()=>action('start').catch(error=>message(error.message));
-$('leave').onclick=()=>{
+$('leave').onclick=async()=>{
+  const leaving=state;
+  if(!leaving)return;
+  const control=$('leave');
+  control.disabled=true;
+  let warning='';
+  try{
+    if(leaving.admin)await api('/admin/leave');
+    else if(!leaving.solo)await api('/room/leave',{room:leaving.code});
+  }catch(error){warning=error.message;}
+  finally{control.disabled=false;}
   stream?.close();stopSolo();state=null;goal=null;keyHeld=null;near=null;pendingBrief=null;
-  $('game').hidden=true;$('lobby').hidden=false;$('connection').textContent='';
+  if(dialog.open)dialog.close();
+  $('game').hidden=true;$('connection').textContent='';
+  if(leaving.admin)openEvent(leaving.eventCode);
+  else {$('lobby').hidden=false;$('lobby-error').textContent=warning;}
+};
+$('edit-team').onclick=()=>{
+  const content=node('div');
+  const label=node('label','Nome da equipe');label.htmlFor='team-name-field';
+  const input=node('input');input.id='team-name-field';input.maxLength=TEAM_LENGTH;
+  input.autocomplete='off';input.value=state.teamName;
+  const feedback=node('p',undefined,'status');feedback.setAttribute('role','status');
+  const save=button('Salvar nome',async()=>{
+    save.disabled=true;
+    try{const name=safeName(input.value,'team');await action('team-name',{name});dialog.close();}
+    catch(error){feedback.textContent=error.message;input.focus();}
+    finally{save.disabled=false;}
+  },'primary');
+  input.addEventListener('keydown',e=>{if(e.key==='Enter')save.click();});
+  content.append(label,input,feedback,save);
+  show('Sala online','Editar nome da equipe','Use até 24 caracteres. Escolha um nome de jogo, sem dados pessoais.',content);
+  input.focus();
 };
 $('invite').onclick=async()=>{
   const invite=invitation(state.eventCode,state.code);
@@ -155,22 +218,34 @@ function board(view){
     view.started?'Rodada em andamento. Os pontos são atualizados durante o jogo.':'Distribua os convites e inicie a rodada quando as equipes estiverem prontas.';
   $('event-start').hidden=!view.organizer||view.started;
   $('add-room').hidden=!view.organizer||view.complete;
-  $('team-invites').hidden=!view.organizer||view.complete;
+  $('team-invites').hidden=!view.organizer;
   $('scores-copy').hidden=!view.ranking.length;
   $('event-rooms').replaceChildren(...view.rooms.map(room=>{
     const invite=invitation(view.code,room.code);
     const card=node('div',undefined,'invite-card');
-    const anchor=node('a','Equipe '+room.team+' · '+room.size+'/5');
+    const anchor=node('a',room.name+' · '+room.size+'/5');
     anchor.href=invite.href;anchor.target='_blank';anchor.rel='noopener noreferrer';
-    card.append(anchor,button('Copiar convite',()=>copyText(invite.href,'Convite da Equipe '+room.team+' copiado.')));
+    const roster=node('ul',undefined,'crew');
+    if(!room.roster.length)roster.append(node('li','Aguardando participantes','status'));
+    for(const player of room.roster){
+      const item=node('li',undefined,player.online?'crew-item':'crew-item offline');
+      item.append(avatarIcon(player.avatar),node('span',player.name+(player.online?'':' · offline')));
+      roster.append(item);
+    }
+    const adminButton=button(room.hasAdmin?'Voltar à sala como Admin':'Entrar como Admin',async()=>{
+      adminButton.disabled=true;
+      try{showGame(await api('/admin/enter',{room:room.code}));}
+      catch(error){$('event-feedback').textContent=error.message;}
+      finally{adminButton.disabled=false;}
+    },'quiet');
+    card.append(anchor,node('small',roomPhases[room.phase]),roster,button('Copiar convite',()=>copyText(invite.href,'Convite de '+room.name+' copiado.')),adminButton);
     return card;
   }));
   $('no-ranking').hidden=view.ranking.length>0;
   $('event-ranking').replaceChildren(...view.ranking.map(row=>{
     const tr=node('tr');
     const elapsed=row.elapsed===null?'—':Math.floor(row.elapsed/60000)+':'+String(Math.floor(row.elapsed/1000)%60).padStart(2,'0');
-    const statuses={waiting:'Aguardando',active:'Jogando',expired:'Tempo esgotado',won:'Embarcou'};
-    for(const data of [row.rank+'º','Equipe '+row.team,row.points,elapsed,statuses[row.phase]])tr.append(node('td',String(data)));
+    for(const data of [row.rank+'º',row.name,row.points,elapsed,roomPhases[row.phase]])tr.append(node('td',String(data)));
     return tr;
   }));
 }
@@ -225,7 +300,7 @@ $('add-room').onclick=async()=>{
 };
 $('ranking-copy').onclick=()=>copyText(link('evento',eventCode).href,'Link do ranking copiado.');
 $('scores-copy').onclick=()=>copyText(eventView.ranking.map(row=>
-  row.rank+'º · Equipe '+row.team+' · '+row.points+' pts').join('\n'),'Resultados copiados.');
+  row.rank+'º · '+row.name+' · '+row.points+' pts').join('\n'),'Resultados copiados.');
 $('event-back').onclick=()=>{
   stopEvent();
   if(state){$('game').hidden=false;openPendingBrief();}
@@ -281,12 +356,12 @@ function showReport(){
 $('report').onclick=showReport;
 
 async function inspect(target=near){
-  if(!target||!state||dialog.open||state.phase!=='active')return;
+  if(!target||!state||dialog.open||(state.phase!=='active'&&!state.admin))return;
   try{
     const view=await action('inspect',{object:target.id});
     if(view.view==='puzzle'){showPuzzle(view);return;}
     const body=node('div');
-    if(view.view==='dock')body.append(button('Embarcar com a equipe',async()=>{
+    if(view.view==='dock')body.append(button(state.solo?'Embarcar':'Embarcar com a equipe',async()=>{
       try{await action('board',{object:target.id});}
       catch(error){message(error.message);dialog.close();}
     },'primary'));
@@ -334,7 +409,7 @@ function showPuzzle(view){
 }
 
 async function move(dx,dy){
-  if(!state||state.phase!=='active'||dialog.open||movement)return;
+  if(!state||(state.phase!=='active'&&!state.admin)||dialog.open||movement)return;
   movement=true;nextMove=performance.now()+135;
   try{await action('move',{dx,dy});}
   catch(error){message(error.message);goal=null;}
@@ -355,13 +430,13 @@ function route(start,target){
 }
 $('landmarks').replaceChildren(...objects.map(o=>button(
   o.title,()=>{
-    if(state?.phase!=='active')return;
+    if(state?.phase!=='active'&&!state?.admin)return;
     goal={x:o.x,y:o.y,radius:2,object:o};
     canvas.focus({preventScroll:true});
   },'quiet'
 )));
 canvas.onclick=event=>{
-  if(state?.phase!=='active')return;
+  if(state?.phase!=='active'&&!state?.admin)return;
   const box=canvas.getBoundingClientRect();
   const x=Math.floor((event.clientX-box.left)*canvas.width/box.width/TILE);
   const y=Math.floor((event.clientY-box.top)*canvas.height/box.height/TILE);
@@ -385,7 +460,7 @@ function frame(t){
   lastDraw=t;
   const p=state.players.find(person=>person.id===state.you);
   if(!p)return;
-  near=state.phase==='active'?objects.filter(o=>distance(p,o)<=2).sort((a,b)=>distance(p,a)-distance(p,b))[0]:null;
+  near=(state.phase==='active'||state.admin)?objects.filter(o=>distance(p,o)<=2).sort((a,b)=>distance(p,a)-distance(p,b))[0]:null;
   $('near').hidden=!near;$('interact').disabled=!near;
   if(near)$('near').textContent='X · '+near.title;
   if(!dialog.open&&t>=nextMove&&!movement){
@@ -396,8 +471,8 @@ function frame(t){
   if(state.phase==='active'||state.phase==='waiting'){
     const left=state.deadline?Math.max(0,Math.ceil((state.deadline-Date.now()+skew)/1000)):1200;
     $('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
-  }else if(state.phase==='expired')$('clock').textContent='0:00';
-  const avatars=state.solo?state.players.map(player=>({...player,name:''})):state.players;
+  }else if(state.phase==='expired'||state.phase==='left')$('clock').textContent='0:00';
+  const avatars=state.players;
   drawMap(g,avatars,state.you,near,reduced?0:t,state.solved,state.notebook.map(clue=>clue.id));
 }
 requestAnimationFrame(frame);

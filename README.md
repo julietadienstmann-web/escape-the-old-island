@@ -4,8 +4,9 @@ Escape room cooperativo de navegador. O painel cria ilhas independentes com até
 
 1. Na tela inicial, escolha seis salas e clique em **Criar evento**.
 2. Mantenha a aba do painel aberta. Copie um convite por equipe e compartilhe cada código com seu grupo.
-3. Quando os grupos entrarem, clique em **Iniciar todas as salas**. A rodada dura até 20 minutos.
-4. Use **Copiar link do ranking** para acompanhar os pontos ou **Copiar resultados** para guardar o placar.
+3. O painel mostra quem entrou, a ocupação de cada sala e o estado da rodada. Quando os grupos estiverem prontos, clique em **Iniciar todas as salas**. A rodada dura até 20 minutos.
+4. Use **Entrar como Admin** para acompanhar uma sala, mesmo com cinco jogadores. O seu avatar está identificado como **ADMIN**. Você pode caminhar e ler pistas sem interferir no diário nem na pontuação. **Voltar ao painel** encerra a visita.
+5. Use **Copiar link do ranking** para acompanhar os pontos ou **Copiar resultados** para guardar o placar.
 
 A pontuação dá 10 por pista inédita de um enigma, 100 pelo farol, 100 pela carga e 50 pelo embarque. A pontuação máxima é de 300. Pontos parciais permanecem no ranking quando o tempo acaba. A primeira equipe a atingir a última pontuação ganha o desempate entre equipes com o mesmo total. Para testar localmente, sirva esta pasta por HTTP, por exemplo com `python3 -m http.server 8080`, e abra duas abas ou navegadores distintos.
 
@@ -15,7 +16,7 @@ Na tela inicial, escolha **Jogar sozinho**. Os dois enigmas, o mapa e os 20 minu
 
 ## Dados e conexão
 
-A versão pública usa avatares com rótulos automáticos e ranking por equipe, sem formulário de cadastro. Convites usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
+A versão pública permite um apelido de jogo (até 12 letras) e um nome de equipe (até 24 caracteres), com validação e filtro de termos reservados ou ofensivos. A lista de apelidos aparece na própria sala e no painel de quem organiza. O ranking mostra apenas nomes de equipes e resultados. O jogo dispensa cadastro. **Sair da sala** libera a vaga daquele participante. Convites usam identificadores aleatórios. O painel mantém os nomes de equipe, posições e resultados em memória. Fechar ou recarregar a aba organizadora encerra o evento. Guarde os resultados com o botão de cópia antes de fechar o painel.
 
 O total de conexões simultâneas na prática depende do navegador, do computador e da rede da organização. Para eventos maiores, faça um teste com o público esperado.
 

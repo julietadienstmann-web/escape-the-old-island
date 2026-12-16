@@ -1,4 +1,4 @@
-import { createEvent } from './event.mjs?v=4';
+import { createEvent } from './event.mjs?v=7';
 
 const eventID = /^[a-f0-9]{32}$/;
 const SOURCE = '0.peerjs.com';
@@ -55,6 +55,7 @@ async function create(body){
   currentEvent=crypto.randomUUID().replaceAll('-','');
   peer=await openPeer('old-island-'+currentEvent);
   host=createEvent(currentEvent,body.count,(id,state)=>{
+    if(id===null){watcher?.update(state);return;}
     const client=guests.get(id);
     if(client?.open)client.send({state});
   });
@@ -100,11 +101,11 @@ function requestLink(code){
 const SOLO_ID='solo-player';
 const soloView=state=>({...state,solo:true,eventCode:null,team:null});
 
-export function startSolo(){
+export function startSolo(profile={}){
   stopSolo();
   soloEvent=createEvent('solo',1,(_id,state)=>watcher?.update(soloView(state)));
   const room=soloEvent.run(null,'/ranking',{},true).rooms[0].code;
-  soloEvent.run(SOLO_ID,'/room',{room});
+  soloEvent.run(SOLO_ID,'/room',{room,...profile});
   soloEvent.run(null,'/event/start',{},true);
   soloTicker=setInterval(()=>soloEvent.tick(),750);
   return soloView(soloEvent.run(SOLO_ID,'/room',{room}));
@@ -134,6 +135,7 @@ export async function rpc(cmd,body={},event){
 export function subscribe(update,status){
   watcher={update,status};
   if(soloEvent)status('Modo solo');
+  else if(host)status('Painel da organização');
   else if(link?.open)status('Conectado');
   return {close(){watcher=null;}};
 }

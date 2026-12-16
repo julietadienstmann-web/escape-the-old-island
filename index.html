@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="./style.css?v=4">
+<link rel="stylesheet" href="./style.css?v=7">
 <header class="top"><span class="brand"><i></i> POPPERS 2.0</span><span id="connection" role="status"></span></header>
 <main>
 <section id="lobby" class="lobby">
@@ -16,6 +16,13 @@
     <h1>Escape The<br>Old Island</h1>
     <h2>Rumo ao Poppers 2.0</h2>
     <p>A última balsa precisa do sinal do farol e de uma carga aprovada. Reúnam sua equipe e preparem a travessia em até 20 minutos.</p>
+    <fieldset class="profile">
+      <legend>Seu avatar</legend>
+      <div id="avatar-picker" class="avatar-picker" aria-label="Escolha seu avatar"></div>
+      <label for="nick">Apelido (opcional)</label>
+      <input id="nick" maxlength="12" autocomplete="off" placeholder="Ex.: Maré" aria-describedby="nick-note">
+      <small id="nick-note">Até 12 letras. Use um apelido de jogo e evite dados pessoais.</small>
+    </fieldset>
     <div id="guest-join" hidden>
       <p id="invited-room" class="kicker"></p>
       <button id="join" class="primary">Entrar na equipe</button>
@@ -38,7 +45,7 @@
     <button id="ranking-copy">Copiar link do ranking</button>
     <button id="scores-copy" hidden>Copiar resultados</button>
   </div>
-  <section id="team-invites" class="panel" hidden><h3>Convites por sala</h3><div id="event-rooms" class="event-rooms"></div></section>
+  <section id="team-invites" class="panel" hidden><h3>Salas e participantes</h3><div id="event-rooms" class="event-rooms"></div></section>
   <section class="panel">
     <h3>Ranking por equipe</h3>
     <p class="status">10 pts por pista do enigma · 100 por desafio · 50 pelo embarque · empate decidido pelo tempo até a última pontuação</p>
@@ -57,18 +64,18 @@
       <details class="landmark-panel"><summary>Pontos do mapa</summary><div id="landmarks" class="landmarks"></div></details>
     </div>
     <aside class="sidebar">
-      <section class="panel"><div class="kicker" id="room-kind">Sala online</div><div class="room-row"><strong id="room-code"></strong><button id="invite">Copiar convite</button></div><small id="copy-status" role="status"></small><ul id="crew"></ul><button id="start" class="primary" hidden>Começar partida</button></section>
+      <section class="panel"><div class="kicker" id="room-kind">Sala online</div><div class="room-row"><strong id="room-code"></strong><button id="invite">Copiar convite</button></div><small id="copy-status" role="status"></small><ul id="crew" class="crew"></ul><button id="edit-team" class="quiet" hidden>Editar nome da equipe</button><button id="start" class="primary" hidden>Começar partida</button></section>
       <section class="panel"><h3>Diário de bordo</h3><p id="empty">As pistas lidas pela equipe serão registradas aqui.</p><div id="notebook"></div></section>
       <p id="room-points" class="kicker"></p>
       <button id="briefing-help" class="quiet" hidden>Ver a missão atual</button>
       <button id="open-ranking" hidden>Ver ranking do evento</button>
       <button id="report" hidden>Ver relatório da travessia</button>
-      <button id="leave" class="quiet">Voltar ao início</button>
+      <button id="leave" class="quiet">Sair da sala</button>
     </aside>
   </div>
 </section>
 </main>
 <dialog id="panel" aria-labelledby="dialog-title"><section id="panel-content"></section></dialog>
 <script src="./vendor/peerjs.min.js"></script>
-<script type="module" src="./client.mjs?v=6"></script>
+<script type="module" src="./client.mjs?v=7"></script>
 </html>

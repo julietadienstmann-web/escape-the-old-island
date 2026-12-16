@@ -1,8 +1,8 @@
 import { WIDTH, HEIGHT, TILE, trees, objects } from './world.mjs';
+import { AVATARS } from './names.mjs';
 import { makeLandscape, drawTide, drawTree } from './landscape.mjs?v=6';
 
-const spriteNames=['adventurer','archer','farmer','mage','princess'];
-const sprites=spriteNames.map(name=>{
+const sprites=AVATARS.map(name=>{
   const image=new Image();
   image.src=new URL('./avatars/'+name+'.png',import.meta.url).href;
   return image;
@@ -115,7 +115,7 @@ function avatar(g,p,t,active){
   const x=p.x*TILE+12,y=p.y*TILE+12;
   fill(g,'#2a3c4470',x-7,y+5,14,5);
   if(active){fill(g,'#fff0bb',x-9,y+10,18,1);fill(g,'#fff0bb',x-10,y+7,1,4);fill(g,'#fff0bb',x+9,y+7,1,4);}
-  const image=sprites[p.id];
+  const image=sprites[AVATARS.indexOf(p.avatar??AVATARS[p.id])];
   const frame=walkingFrame(p,t);
   if(image?.complete&&image.naturalWidth){
     g.imageSmoothingEnabled=false;
@@ -125,13 +125,17 @@ function avatar(g,p,t,active){
     fill(g,p.color,x-4,y-7,8,9);
     fill(g,'#ecc198',x-3,y-13,6,6);
   }
-  g.font='bold 11px monospace';g.textAlign='center';
+}
+function avatarTag(g,p,active){
   if(!p.name)return;
-  const label=active?'Você':p.name.slice(0,16);
-  const w=g.measureText(label).width;
-  fill(g,'#102529',x-w/2-4,y-47,w+8,13);
-  fill(g,p.color,x-w/2-4,y-47,2,13);
-  g.fillStyle=p.online||active?'#fdf4d5':'#adc2c1';g.fillText(label,x,y-37);
+  const x=p.x*TILE+12,y=p.y*TILE-25;
+  const label=p.admin?'ADMIN':p.name;
+  g.font='bold 11px monospace';g.textAlign='center';
+  const width=g.measureText(label).width+8;
+  fill(g,p.admin?'#f5dc8b':'#102529',x-width/2,y-10,width,14);
+  fill(g,p.admin?'#fff1b5':p.color,x-width/2,y+3,width,2);
+  g.fillStyle=p.admin?'#182622':active?'#fff0ad':p.online?'#fdf4d5':'#adc2c1';
+  g.fillText(label,x,y);
 }
 
 const bg=makeLandscape();
@@ -160,6 +164,7 @@ export function drawMap(g,players=[],you=-1,near=null,t=0,solved=[],read=[],labe
     g.fillText(done?'✓':o.challenge!==undefined?'!':o.type==='boat'?'→':'?',marker,y);
     g.font='bold 13px monospace';g.fillStyle=selected?'#fff0b7':'#f5f3df';g.fillText(label,x+7,y+1);
   }
+  if(labels)for(const p of players)avatarTag(g,p,p.id===you);
   if(near){
     g.strokeStyle='#fff1bc';g.lineWidth=2;g.strokeRect(near.x*TILE+2,near.y*TILE+2,20,20);
   }
